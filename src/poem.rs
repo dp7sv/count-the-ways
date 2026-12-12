@@ -39,6 +39,20 @@ pub fn parse(text: &str) -> Result<Vec<Stanza>, String> {
     Ok(stanzas)
 }
 
+// Stacks stanzas into one board, checking that they are equally wide.
+pub fn join(stanzas: &[Stanza]) -> Result<Stanza, String> {
+    let cols = stanzas.first().map_or(0, |s| s.cols);
+    if stanzas.iter().any(|s| s.cols != cols) {
+        return Err("every stanza needs the same number of cells per line to make one board".into());
+    }
+    let mut whole = Stanza { rows: 0, cols, words: Vec::new() };
+    for s in stanzas {
+        whole.words.extend(s.words.iter().map(|w| Word { row: whole.rows + w.row, col: w.col, len: w.len, text: w.text.clone() }));
+        whole.rows += s.rows;
+    }
+    Ok(whole)
+}
+
 // Builds a stanza from its lines, checking that every line has the same number of cells.
 fn stanza(lines: Vec<Vec<Word>>, end_line: usize) -> Result<Stanza, String> {
     let width = |l: &Vec<Word>| l.iter().map(|w| w.len).sum::<usize>();

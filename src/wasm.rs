@@ -43,8 +43,8 @@ pub unsafe extern "C" fn syllables(ptr: *mut u8, len: usize, target: u32) {
 
 // Finds and draws tilings of a layout; the result is JSON.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn solve(ptr: *mut u8, len: usize, n: u32, seed: u32, cell_w: f64, cell_h: f64) {
-    set_result(api::solve(&unsafe { take(ptr, len) }, n as u64, seed as u64, cell_w, cell_h));
+pub unsafe extern "C" fn solve(ptr: *mut u8, len: usize, n: u32, seed: u32, cell_w: f64, cell_h: f64, whole: u32) {
+    set_result(api::solve(&unsafe { take(ptr, len) }, n as u64, seed as u64, cell_w, cell_h, whole != 0));
 }
 
 // Lists the stanzas of a layout; the result is JSON.

@@ -1,9 +1,12 @@
 use crate::poem::{self, Stanza};
-use crate::render;
 use crate::solver::{Found, Problem};
+use crate::whole::Whole;
+use crate::{pieces, render};
 
 // Boards a single tiling search may visit before giving up.
 const SOLVE_BUDGET: u64 = 100_000_000;
+// The same for a whole-poem search, whose boards cost far more to visit.
+const WHOLE_BUDGET: u64 = 2_000_000;
 
 // Quotes a string as a JSON value.
 pub fn json(s: &str) -> String {
@@ -47,20 +50,25 @@ pub fn labels(layout: &str) -> String {
     }
 }
 
-// Finds up to n different tilings of each stanza and returns them as JSON: one drawn, stacked poem per tiling,
-// plus a note for each stanza that could not be tiled.
-pub fn solve(layout: &str, n: u64, seed: u64, cell_w: f64, cell_h: f64) -> String {
-    let stanzas = match stanzas(layout) {
+// Finds up to n different tilings and returns them as JSON: one drawn, stacked poem per tiling, plus a note for each
+// board that could not be tiled. The boards are the stanzas, or with `whole` the poem as a single board.
+pub fn solve(layout: &str, n: u64, seed: u64, cell_w: f64, cell_h: f64, whole: bool) -> String {
+    let boards = match stanzas(layout).and_then(|s| if whole { poem::join(&s).map(|j| vec![j]) } else { Ok(s) }) {
         Ok(s) => s,
         Err(e) => return error(&e),
     };
     let mut notes = Vec::new();
     let mut grids: Vec<Vec<String>> = Vec::new();
-    for (i, stanza) in stanzas.iter().enumerate() {
-        let label = label(i, stanza);
+    for (i, board) in boards.iter().enumerate() {
+        let label = if whole { format!("whole poem ({}x{})", board.rows, board.cols) } else { label(i, board) };
         let mut found = Vec::new();
         for k in 0..n.clamp(1, 12) {
-            match Problem::for_stanza(stanza, Some(seed + k)).map(|p| p.first(Some(SOLVE_BUDGET))) {
+            let first = if whole {
+                Whole::new(board).map(|mut w| w.first(seed + k, Some(WHOLE_BUDGET)))
+            } else {
+                Problem::for_stanza(board, Some(seed + k)).map(|p| p.first(Some(SOLVE_BUDGET)))
+            };
+            match first {
                 Ok(Found::Tiling(g)) => {
                     if !found.contains(&g) {
                         found.push(g);
@@ -71,7 +79,8 @@ pub fn solve(layout: &str, n: u64, seed: u64, cell_w: f64, cell_h: f64) -> Strin
                     break;
                 }
                 Ok(Found::GaveUp) => {
-                    notes.push(format!("{label}: no tiling found yet; count the tilings to be sure"));
+                    let hint = if whole { "" } else { "; count the tilings to be sure" };
+                    notes.push(format!("{label}: no tiling found within the search limit{hint}"));
                     break;
                 }
                 Err(e) => {
@@ -82,17 +91,17 @@ pub fn solve(layout: &str, n: u64, seed: u64, cell_w: f64, cell_h: f64) -> Strin
         }
         grids.push(found);
     }
-    let solved: Vec<(&Stanza, &Vec<String>)> = stanzas.iter().zip(&grids).filter(|(_, g)| !g.is_empty()).collect();
+    let solved: Vec<(&Stanza, &Vec<String>)> = boards.iter().zip(&grids).filter(|(_, g)| !g.is_empty()).collect();
     let most = solved.iter().map(|(_, g)| g.len()).max().unwrap_or(0);
     let tilings: Vec<String> = (0..most)
         .map(|k| {
             let parts: Vec<(&Stanza, &str)> = solved.iter().map(|(s, g)| (*s, g[k % g.len()].as_str())).collect();
-            let text: Vec<String> = parts.iter().map(|(_, g)| g.replace(' ', "\n")).collect();
+            let text: Vec<String> = parts.iter().map(|(_, g)| pieces::grid_text(g)).collect();
             format!(
                 "{{\"svg\":{},\"laser\":{},\"grid\":{}}}",
                 json(&render::colour_svg(&parts)),
                 json(&render::laser_svg(&parts, cell_w.clamp(1.0, 500.0), cell_h.clamp(1.0, 500.0))),
-                json(&(text.join("\n\n") + "\n"))
+                json(&text.join("\n"))
             )
         })
         .collect();

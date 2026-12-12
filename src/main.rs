@@ -1,13 +1,14 @@
 mod serve;
 
 use count_the_ways::solver::{CountOptions, Found, Problem};
-use count_the_ways::{poem, render, syllables};
+use count_the_ways::whole::Whole;
+use count_the_ways::{pieces, poem, render, syllables};
 use std::time::Instant;
 
 const USAGE: &str = "usage:
   count-the-ways serve     [--port N] [--threads N] [--memory MB]
   count-the-ways syllables <verse.txt> [--target N]
-  count-the-ways solve     <poem.txt> [--seed N] [--html FILE]
+  count-the-ways solve     <poem.txt> [--seed N] [--html FILE] [--whole]
   count-the-ways count     <poem.txt | RxC> [--stanza N] [--threads N] [--memory MB] [--memo-left N] [--checkpoint FILE]
   count-the-ways list      <poem.txt | RxC> [--stanza N] [--threads N] --save FILE
   count-the-ways estimate  <poem.txt | RxC> [--stanza N] [--threads N] [--probes N]";
@@ -26,6 +27,7 @@ struct Args {
     seed: Option<u64>,
     save: Option<String>,
     html: Option<String>,
+    whole: bool,
 }
 
 // Parses the command line.
@@ -47,8 +49,13 @@ fn parse_args() -> Result<Args, String> {
         seed: None,
         save: None,
         html: None,
+        whole: false,
     };
     while let Some(flag) = it.next() {
+        if flag == "--whole" {
+            a.whole = true;
+            continue;
+        }
         let v = it.next().ok_or(format!("{flag} needs a value"))?;
         let num = || v.parse::<u64>().map_err(|_| format!("{flag}: bad number {v}"));
         match flag.as_str() {
@@ -87,6 +94,26 @@ fn problems(a: &Args) -> Result<Vec<(String, Problem, Option<poem::Stanza>)>, St
     if out.is_empty() { Err("no matching stanza".into()) } else { Ok(out) }
 }
 
+// Prints one tiling of the poem taken as a single board and, with --html, writes its picture.
+fn solve_whole(a: &Args) -> Result<(), String> {
+    if a.command != "solve" {
+        return Err("--whole only works with solve".into());
+    }
+    let text = std::fs::read_to_string(&a.target).map_err(|e| format!("{}: {e}", a.target))?;
+    let poem = poem::join(&poem::parse(&text)?)?;
+    let label = format!("whole poem ({}x{})", poem.rows, poem.cols);
+    match Whole::new(&poem)?.first(a.seed.unwrap_or(1), None) {
+        Found::Tiling(grid) => {
+            println!("{label}:\n{}", pieces::grid_text(&grid));
+            if let Some(path) = &a.html {
+                std::fs::write(path, render::page(&render::colour_svg(&[(&poem, &grid)]))).map_err(|e| format!("{path}: {e}"))?;
+            }
+        }
+        _ => println!("{label}: no tiling exists\n"),
+    }
+    Ok(())
+}
+
 fn run() -> Result<(), String> {
     let a = parse_args()?;
     match a.command.as_str() {
@@ -97,6 +124,9 @@ fn run() -> Result<(), String> {
             return Ok(());
         }
         _ => {}
+    }
+    if a.whole {
+        return solve_whole(&a);
     }
     let problems = problems(&a)?;
     let mut solved = Vec::new();

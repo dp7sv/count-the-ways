@@ -33,6 +33,7 @@
   #gutter .bad { color: var(--bad); font-weight: 700; }
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
   label { color: var(--muted); font-size: 13px; }
+  input[type=checkbox] { accent-color: var(--accent); vertical-align: -2px; }
   input[type=number], select { width: 64px; padding: 5px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font: inherit; }
   button { padding: 7px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--fg); font: inherit; cursor: pointer; }
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 600; }
@@ -78,7 +79,7 @@
         <textarea id="layout" spellcheck="false" placeholder="How do I love thee? Let me count the ways.&#10;My soul can reach, when feel|ing out of sight"></textarea>
       </div>
       <ul id="check"></ul>
-      <p class="hint">The margin shows the cells in each line. <code>|</code> splits a word into cells that stay on one piece. <code>_</code> joins words into one cell. Leave a blank line between stanzas. Six lines of ten take the 12 pentominoes; eight lines of ten add the 5 tetrominoes.</p>
+      <p class="hint">The margin shows the cells in each line. <code>|</code> splits a word into cells that stay on one piece. <code>_</code> joins words into one cell. Leave a blank line between stanzas. Six lines of ten take the 12 pentominoes; eight lines of ten add the 5 tetrominoes. As one board, a sonnet's 14 lines take two sets of pentominoes and one of tetrominoes, and pieces may cross between stanzas.</p>
     </section>
   </div>
 
@@ -87,6 +88,7 @@
     <div class="row">
       <button id="show" class="primary">Show tilings</button>
       <label>how many <select id="howmany"><option>1</option><option selected>4</option><option>8</option><option>12</option></select></label>
+      <label><input id="whole" type="checkbox"> whole poem as one board</label>
       <button id="count">Count all tilings</button>
       <button id="cancel" hidden>Cancel count</button>
       <span style="flex:1"></span>
@@ -121,6 +123,19 @@ function describe(rows, counts) {
   return [false, `${rows} lines × ${distinct[0]} cells = ${area}; a stanza needs 60 or 80 cells`];
 }
 
+// Describes the piece sets for the poem taken as one board, or what is wrong with it.
+function describeWhole(counts) {
+  if (!counts.length) return null;
+  const distinct = [...new Set(counts)];
+  if (distinct.length > 1) return [false, `lines have between ${Math.min(...counts)} and ${Math.max(...counts)} cells`];
+  const area = counts.length * distinct[0], pent = Math.floor(area / 60), tet = area % 60 / 20;
+  if (area % 20 || pent < 1 || pent > 2) return [false, `${counts.length} lines × ${distinct[0]} cells = ${area}; one board needs 60, 80, 100, 120, 140 or 160 cells`];
+  const sets = n => n === 1 ? 'the' : `${n} sets of the`;
+  return [true, `${counts.length} × ${distinct[0]} — ${sets(pent)} 12 pentominoes${tet ? ` + ${sets(tet)} 5 tetrominoes` : ''}`];
+}
+
+let counting = false;
+
 // Rebuilds the margin of per-line cell counts and the stanza summary.
 function refresh() {
   const lines = layout.value.split('\n');
@@ -146,13 +161,17 @@ function refresh() {
     return span;
   }));
   gutter.scrollTop = layout.scrollTop;
-  $('check').replaceChildren(...stanzas.map((s, k) => {
-    const [ok, text] = describe(s.length, s.map(i => counts[i]));
+  const boards = $('whole').checked
+    ? [['whole poem', describeWhole(stanzas.flat().map(i => counts[i]))]]
+    : stanzas.map((s, k) => [`stanza ${k + 1}`, describe(s.length, s.map(i => counts[i]))]);
+  $('check').replaceChildren(...boards.filter(([, d]) => d).map(([name, [ok, text]]) => {
     const li = document.createElement('li');
     li.className = ok ? 'ok' : 'bad';
-    li.textContent = `${ok ? '✓' : '✗'} stanza ${k + 1}: ${text}`;
+    li.textContent = `${ok ? '✓' : '✗'} ${name}: ${text}`;
     return li;
   }));
+  $('count').disabled = counting || $('whole').checked;
+  $('count').title = $('whole').checked ? 'Counting works on separate stanzas only' : '';
 }
 
 function say(text) { $('message').textContent = text || ''; }
@@ -187,7 +206,7 @@ $('show').onclick = async () => {
   $('tilings').replaceChildren();
   try {
     const seed = Math.floor(Math.random() * 1e9);
-    const data = await backend.solve(layout.value, Number($('howmany').value), seed, Number($('cellw').value) || 20, Number($('cellh').value) || 14);
+    const data = await backend.solve(layout.value, Number($('howmany').value), seed, Number($('cellw').value) || 20, Number($('cellh').value) || 14, $('whole').checked);
     if (data.error) { say(data.error); return; }
     say(data.notes.join(' · '));
     $('tilings').replaceChildren(...data.tilings.map((t, i) => {
@@ -224,9 +243,10 @@ function showCount(job) {
     return div;
   }));
   if (job.error) say(job.error === 'cancelled' ? 'Count cancelled.' : job.error);
-  $('cancel').hidden = !job.running;
-  $('count').disabled = job.running;
-  return job.running;
+  counting = job.running;
+  $('cancel').hidden = !counting;
+  $('count').disabled = counting || $('whole').checked;
+  return counting;
 }
 
 $('count').onclick = async () => {
@@ -251,7 +271,7 @@ function httpBackend() {
   return {
     note: 'Connected to the local app; counting uses every core.',
     syllables: async (text, target) => (await post('api/syllables?target=' + target, text)).text(),
-    solve: async (text, n, seed, w, h) => (await post(`api/solve?n=${n}&seed=${seed}&w=${w}&h=${h}`, text)).json(),
+    solve: async (text, n, seed, w, h, whole) => (await post(`api/solve?n=${n}&seed=${seed}&w=${w}&h=${h}&whole=${whole ? 1 : 0}`, text)).json(),
     count: async text => {
       const data = await (await post('api/count', text)).json();
       if (data.error) throw new Error(data.error);
@@ -286,7 +306,7 @@ function workerMain() {
   };
   const ops = {
     syllables: m => { wasm.syllables(...pass(m.text), m.target); return result(); },
-    solve: m => { wasm.solve(...pass(m.text), m.n, m.seed, m.w, m.h); return JSON.parse(result()); },
+    solve: m => { wasm.solve(...pass(m.text), m.n, m.seed, m.w, m.h, m.whole ? 1 : 0); return JSON.parse(result()); },
     stanzas: m => { wasm.stanzas(...pass(m.text)); return JSON.parse(result()); },
     count: async m => {
       const total = await open(m.text, m.stanza);
@@ -350,7 +370,7 @@ async function wasmBackend() {
   return {
     note: 'Running in this browser on one core: counting an 8 × 10 stanza can take many minutes. The command-line app uses every core.',
     syllables: (text, target) => call('syllables', { text, target }),
-    solve: (text, n, seed, w, h) => call('solve', { text, n, seed, w, h }),
+    solve: (text, n, seed, w, h, whole) => call('solve', { text, n, seed, w, h, whole }),
     count: async text => {
       if (counter) return;
       const { labels, error } = await call('stanzas', { text });
@@ -391,9 +411,11 @@ connect().then(b => {
   backend = b;
   $('backend').textContent = b.note;
   for (const id of ['guess', 'show', 'count']) $(id).disabled = false;
+  refresh();
 }, e => say('Could not load the solver: ' + e.message));
 
 layout.addEventListener('input', refresh);
+$('whole').addEventListener('change', refresh);
 layout.addEventListener('scroll', () => { gutter.scrollTop = layout.scrollTop; });
 refresh();
 </script>

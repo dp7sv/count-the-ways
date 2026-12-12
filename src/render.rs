@@ -1,4 +1,4 @@
-use crate::pieces::ALL_NAMES;
+use crate::pieces::{ALL_NAMES, base_name};
 use crate::poem::Stanza;
 use std::fmt::Write;
 
@@ -75,10 +75,12 @@ fn words(l: &Layout, w: f64, h: f64, size: f64) -> String {
     s
 }
 
-// Fill colour for a piece letter; tetrominoes get a deeper tone than pentominoes.
+// Fill colour for a piece letter; tetrominoes get a deeper tone than pentominoes, second copies a slightly darker one.
 fn fill(piece: char) -> String {
-    let i = ALL_NAMES.find(piece).unwrap_or(0);
-    let (s, l) = if piece.is_lowercase() { (45, 70) } else { (60, 85) };
+    let name = base_name(piece);
+    let i = ALL_NAMES.find(name).unwrap_or(0);
+    let (s, l) = if name.is_lowercase() { (45, 70) } else { (60, 85) };
+    let l = if name == piece { l } else { l - 7 };
     format!("hsl({}, {s}%, {l}%)", i * 137 % 360)
 }
 

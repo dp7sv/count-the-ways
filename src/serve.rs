@@ -123,7 +123,7 @@ fn handle(server: &Arc<Server>, mut stream: TcpStream) -> std::io::Result<()> {
         }
         ("POST", "/api/solve") => {
             let q = |name, default| param(&req.query, name, default);
-            let found = api::solve(&req.body, q("n", 1.0) as u64, q("seed", 1.0) as u64, q("w", 20.0), q("h", 14.0));
+            let found = api::solve(&req.body, q("n", 1.0) as u64, q("seed", 1.0) as u64, q("w", 20.0), q("h", 14.0), q("whole", 0.0) != 0.0);
             respond(&mut stream, "200 OK", "application/json", &found)
         }
         ("POST", "/api/count") => respond(&mut stream, "200 OK", "application/json", &start_count(server, &req.body)),

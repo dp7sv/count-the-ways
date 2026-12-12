@@ -4,6 +4,7 @@
 
 Tiles a poem laid out one syllable per cell with polyominoes so that no word is split across pieces, and counts every way of doing it.
 A 6x10 stanza (a sonnet's sestet) takes the 12 pentominoes; an 8x10 stanza (the octave) takes the 12 pentominoes plus the 5 tetrominoes.
+A whole sonnet can also be tiled as one 14x10 board with two sets of pentominoes and one of tetrominoes, where pieces may cross from the octave into the sestet.
 
 It runs two ways from the same Rust code:
 
@@ -30,6 +31,8 @@ It runs two ways from the same Rust code:
 2. **Show tilings** draws up to 12 different tilings, new ones on each press. Each can be downloaded as a colour SVG, a laser SVG, or the grid of piece letters.
 3. **Count all tilings** counts every tiling of each stanza, with progress and a cancel button.
 
+Tick **whole poem as one board** to tile all the stanzas together instead of one by one. Whole boards can be shown but not counted.
+
 The laser SVG is sized in millimetres from the cell size on the page (default 20 x 14 mm per cell): red 0.1 mm lines to cut along the piece edges, black text to engrave. The font is Georgia or the cutter software's serif fallback; convert text to paths there if needed.
 
 The footer says whether the page is talking to the native app or running the solver in the browser. In the browser a sestet counts in about a second. The Browning octave took 18 minutes in Firefox on one core of a 2018 laptop, against 1 to 2 minutes for the native app on all twelve threads, so use the native app for octaves.
@@ -51,14 +54,14 @@ The native build targets the local CPU (`.cargo/config.toml`).
 
     count-the-ways serve     [--port N] [--threads N] [--memory MB]
     count-the-ways syllables <verse.txt> [--target N]
-    count-the-ways solve     <poem.txt> [--seed N] [--html FILE]
+    count-the-ways solve     <poem.txt> [--seed N] [--html FILE] [--whole]
     count-the-ways count     <poem.txt | RxC> [--stanza N] [--threads N] [--memory MB] [--memo-left N] [--checkpoint FILE]
     count-the-ways list      <poem.txt | RxC> [--stanza N] [--threads N] --save FILE
     count-the-ways estimate  <poem.txt | RxC> [--stanza N] [--threads N] [--probes N]
 
 - `serve` serves the page at http://127.0.0.1:8043/. It only listens on this machine.
 - `syllables` prints the guessed layout for a file of plain verse, aiming for `--target` cells per line (default 10).
-- `solve` prints the first tiling of each stanza and, with `--html`, writes a picture of the tiled poem. `--seed` shuffles the search so a different tiling comes out.
+- `solve` prints the first tiling of each stanza and, with `--html`, writes a picture of the tiled poem. `--seed` shuffles the search so a different tiling comes out. `--whole` tiles the poem as one board; in its grid the second copy of a piece is marked with an apostrophe (`F'`).
 - `count` counts every tiling. `--checkpoint` makes a long run resumable: rerun the same command to continue. `--memory` is the size of the counting cache in MB (default 2048).
 - `list` writes every tiling to a file, one per line, as rows of piece letters (`FILNPTUVWXYZ` pentominoes, `iotsl` tetrominoes).
 - `estimate` predicts the tiling count and search size from random probes, to see whether `count` is feasible. It is noisy and tends to come out low.
@@ -91,11 +94,13 @@ There is no pronunciation dictionary, only spelling rules plus a short table of 
 - A placement is rejected if it leaves an empty cell with no empty neighbour.
 - Counting caches the number of completions of a partial board in one shared hash table. Different arrangements of the same pieces over the same cells share an entry, which is where most of the speed comes from. Boards with fewer than `--memo-left` pieces unplaced (default 5) are too cheap to be worth a lookup. The table is lossy: a full slot is overwritten.
 - On a blank board the X pentomino is confined to one quadrant, which removes the 4 symmetries of the rectangle.
+- A whole poem is a different problem with its own search (`src/whole.rs`). It takes one or two sets of pentominoes plus up to two of tetrominoes, whichever fits the area (two and one for 14x10). It only looks for one tiling, so instead of sweeping the board in order it always fills the empty cell with the fewest placements left, which settles the long words while every piece is still available, and it restarts in a new random order when a search drags on.
 - The cache only pays off when every thread shares it, and browser workers can't share one without cross-origin isolation headers that a plain static host doesn't send. So the WebAssembly build counts on a single worker with a cache of up to 512 MB.
 
 ## Layout
 
     src/solver.rs      search, counting, cache, checkpoints
+    src/whole.rs       search for a tiling of a whole poem as one board
     src/syllables.rs   syllable guesser
     src/poem.rs        poem file parser
     src/render.rs      colour and laser SVG
