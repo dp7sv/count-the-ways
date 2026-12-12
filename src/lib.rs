@@ -1,4 +1,5 @@
 pub mod pieces;
 pub mod poem;
+pub mod render;
 pub mod solver;
 pub mod syllables;
