@@ -1,0 +1,7 @@
+# Browning octet: tilings for each reading of line 5 (other lines as in poems/browning.txt)
+7,064,396  I love thee to the lev|el of every day’s
+3,003,215  I love thee to the level of ev|ery day’s
+  550,599  I love thee to_the lev|el of ev|ery day’s
+1,914,959  I love thee to the lev|el of every|day’s
+  957,319  I love thee to the level of ev|ery|day’s
+  160,838  I love thee to_the lev|el of ev|ery|day’s
