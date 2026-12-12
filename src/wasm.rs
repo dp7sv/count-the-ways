@@ -1,0 +1,80 @@
+use crate::api;
+use crate::solver::{Problem, Subtrees};
+use crate::syllables;
+use std::cell::RefCell;
+
+thread_local! {
+    static RESULT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    static SUBTREES: RefCell<Option<Subtrees>> = const { RefCell::new(None) };
+}
+
+fn set_result(text: String) {
+    RESULT.with(|r| *r.borrow_mut() = text.into_bytes());
+}
+
+// Takes back a buffer handed out by alloc and reads it as text.
+unsafe fn take(ptr: *mut u8, len: usize) -> String {
+    let bytes = unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(ptr, len)) };
+    String::from_utf8_lossy(&bytes).into_owned()
+}
+
+// Hands the page a buffer to write an input string into.
+#[unsafe(no_mangle)]
+pub extern "C" fn alloc(len: usize) -> *mut u8 {
+    Box::into_raw(vec![0u8; len].into_boxed_slice()) as *mut u8
+}
+
+// Address of the text produced by the last call.
+#[unsafe(no_mangle)]
+pub extern "C" fn result_ptr() -> *const u8 {
+    RESULT.with(|r| r.borrow().as_ptr())
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn result_len() -> usize {
+    RESULT.with(|r| r.borrow().len())
+}
+
+// Guesses the syllable layout of pasted verse; the result is the layout text.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn syllables(ptr: *mut u8, len: usize, target: u32) {
+    set_result(syllables::guess(&unsafe { take(ptr, len) }, target as usize));
+}
+
+// Finds and draws tilings of a layout; the result is JSON.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn solve(ptr: *mut u8, len: usize, n: u32, seed: u32, cell_w: f64, cell_h: f64) {
+    set_result(api::solve(&unsafe { take(ptr, len) }, n as u64, seed as u64, cell_w, cell_h));
+}
+
+// Lists the stanzas of a layout; the result is JSON.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn stanzas(ptr: *mut u8, len: usize) {
+    set_result(api::labels(&unsafe { take(ptr, len) }));
+}
+
+// Prepares to count one stanza and returns its number of subtrees, or -1 with the error message as the result.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn open(ptr: *mut u8, len: usize, stanza: u32, memory_mb: u32) -> i32 {
+    SUBTREES.with(|s| *s.borrow_mut() = None);
+    let opened = api::stanzas(&unsafe { take(ptr, len) })
+        .and_then(|s| s.get(stanza as usize).ok_or("no such stanza".to_string()).and_then(|st| Problem::for_stanza(st, None)))
+        .and_then(|p| Subtrees::new(p, memory_mb as usize));
+    match opened {
+        Ok(subtrees) => {
+            let n = subtrees.len() as i32;
+            SUBTREES.with(|s| *s.borrow_mut() = Some(subtrees));
+            n
+        }
+        Err(e) => {
+            set_result(e);
+            -1
+        }
+    }
+}
+
+// Counts the tilings in subtrees from..to of the stanza prepared by open.
+#[unsafe(no_mangle)]
+pub extern "C" fn count_range(from: u32, to: u32) -> f64 {
+    SUBTREES.with(|s| s.borrow().as_ref().map_or(0, |t| (from..to).map(|i| t.count(i as usize)).sum::<u64>())) as f64
+}
