@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Count the Ways</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f7f4ee; --fg: #1f1c18; --muted: #6d665b; --card: #ffffff; --line: #d8d1c4;
+    --accent: #a8481f; --accent-fg: #ffffff; --bad: #b3261e; --ok: #2e6b34;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #191816; --fg: #ebe6dd; --muted: #a29a8d; --card: #232120; --line: #3b3833;
+      --accent: #e08a5b; --accent-fg: #1b1410; --bad: #ff8a80; --ok: #8fce95;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; padding: 24px 20px 60px; }
+  h1 { font: 600 26px/1.2 Georgia, serif; margin: 0 0 4px; }
+  h2 { font: 600 13px/1.2 system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+  p.lead { margin: 0 0 20px; color: var(--muted); max-width: 70ch; }
+  .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 820px) { .columns { grid-template-columns: 1fr; } }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px; min-width: 0; }
+  textarea { width: 100%; height: 330px; resize: vertical; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); padding: 8px 10px; font: 14px/22px ui-monospace, Menlo, Consolas, monospace; white-space: pre; overflow: auto; }
+  textarea:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .editor { display: flex; gap: 0; }
+  .editor textarea { border-radius: 0 6px 6px 0; }
+  #gutter { flex: none; width: 34px; height: 330px; overflow: hidden; margin: 0; padding: 9px 6px 8px 0; border: 1px solid var(--line); border-right: 0; border-radius: 6px 0 0 6px; text-align: right; font: 13px/22px ui-monospace, Menlo, Consolas, monospace; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #gutter .bad { color: var(--bad); font-weight: 700; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
+  label { color: var(--muted); font-size: 13px; }
+  input[type=number], select { width: 64px; padding: 5px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font: inherit; }
+  button { padding: 7px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--fg); font: inherit; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 600; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.small { padding: 4px 10px; font-size: 13px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+  code { font: 13px ui-monospace, Menlo, Consolas, monospace; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+  #check { margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; }
+  #check li.ok { color: var(--ok); }
+  #check li.bad { color: var(--bad); }
+  .actions { margin-top: 18px; }
+  #counts { margin-top: 14px; font-variant-numeric: tabular-nums; }
+  #counts .stanza { margin: 6px 0; }
+  #counts .big { font-weight: 700; }
+  progress { width: 220px; vertical-align: middle; accent-color: var(--accent); }
+  .message { color: var(--bad); margin: 10px 0 0; }
+  #tilings { display: grid; grid-template-columns: repeat(auto-fill, minmax(430px, 1fr)); gap: 18px; margin-top: 18px; }
+  @media (max-width: 520px) { #tilings { grid-template-columns: 1fr; } }
+  .tiling svg { display: block; width: 100%; height: auto; }
+  footer { margin-top: 18px; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Count the Ways</h1>
+  <p class="lead">Lay a poem out one syllable per cell, then tile it with polyominoes so that no word is split across pieces.</p>
+
+  <div class="columns">
+    <section class="panel">
+      <h2>1 · Poem</h2>
+      <textarea id="poem" spellcheck="false" placeholder="Paste the poem here, one line of verse per line."></textarea>
+      <div class="row">
+        <button id="guess" class="primary">Guess syllables →</button>
+        <label>syllables per line <input id="target" type="number" min="1" max="20" value="10"></label>
+      </div>
+      <p class="hint">A 14-line poem is split into an octave (8 lines) and a sestet (6 lines). The guess is only a starting point: check each line on the right.</p>
+    </section>
+
+    <section class="panel">
+      <h2>2 · Syllable layout</h2>
+      <div class="editor">
+        <pre id="gutter" aria-hidden="true"></pre>
+        <textarea id="layout" spellcheck="false" placeholder="How do I love thee? Let me count the ways.&#10;My soul can reach, when feel|ing out of sight"></textarea>
+      </div>
+      <ul id="check"></ul>
+      <p class="hint">The margin shows the cells in each line. <code>|</code> splits a word into cells that stay on one piece. <code>_</code> joins words into one cell. Leave a blank line between stanzas. Six lines of ten take the 12 pentominoes; eight lines of ten add the 5 tetrominoes.</p>
+    </section>
+  </div>
+
+  <section class="panel actions">
+    <h2>3 · Tilings</h2>
+    <div class="row">
+      <button id="show" class="primary">Show tilings</button>
+      <label>how many <select id="howmany"><option>1</option><option selected>4</option><option>8</option><option>12</option></select></label>
+      <button id="count">Count all tilings</button>
+      <button id="cancel" hidden>Cancel count</button>
+      <span style="flex:1"></span>
+      <label>laser cell size, mm <input id="cellw" type="number" min="1" max="500" value="20"> × <input id="cellh" type="number" min="1" max="500" value="14"></label>
+    </div>
+    <div id="counts"></div>
+    <div id="message" class="message" role="status"></div>
+    <div id="tilings"></div>
+  </section>
+  <footer id="backend"></footer>
+</main>
+<!--wasm-->
+
+<script>
+const $ = id => document.getElementById(id);
+const layout = $('layout'), gutter = $('gutter');
+
+// Number of cells in a layout line, or null for blank and comment lines.
+function cellsOf(line) {
+  const t = line.trim();
+  if (!t || t.startsWith('#')) return null;
+  return t.split(/\s+/).reduce((n, word) => n + word.split('|').length, 0);
+}
+
+// Describes the piece set for a stanza, or what is wrong with it.
+function describe(rows, counts) {
+  const distinct = [...new Set(counts)];
+  if (distinct.length > 1) return [false, `lines have between ${Math.min(...counts)} and ${Math.max(...counts)} cells`];
+  const area = rows * distinct[0];
+  if (area === 60) return [true, `${rows} × ${distinct[0]} — 12 pentominoes`];
+  if (area === 80) return [true, `${rows} × ${distinct[0]} — 12 pentominoes + 5 tetrominoes`];
+  return [false, `${rows} lines × ${distinct[0]} cells = ${area}; a stanza needs 60 or 80 cells`];
+}
+
+// Rebuilds the margin of per-line cell counts and the stanza summary.
+function refresh() {
+  const lines = layout.value.split('\n');
+  const counts = lines.map(cellsOf);
+  const stanzas = [];
+  let current = null;
+  counts.forEach((n, i) => {
+    if (n === null) { if (!lines[i].trim()) current = null; return; }
+    if (!current) stanzas.push(current = []);
+    current.push(i);
+  });
+  const usual = new Map();
+  for (const s of stanzas) {
+    const tally = new Map();
+    s.forEach(i => tally.set(counts[i], (tally.get(counts[i]) || 0) + 1));
+    const mode = [...tally].sort((a, b) => b[1] - a[1])[0][0];
+    s.forEach(i => usual.set(i, mode));
+  }
+  gutter.replaceChildren(...counts.map((n, i) => {
+    const span = document.createElement('span');
+    span.textContent = (n === null ? '' : n) + '\n';
+    if (n !== null && n !== usual.get(i)) span.className = 'bad';
+    return span;
+  }));
+  gutter.scrollTop = layout.scrollTop;
+  $('check').replaceChildren(...stanzas.map((s, k) => {
+    const [ok, text] = describe(s.length, s.map(i => counts[i]));
+    const li = document.createElement('li');
+    li.className = ok ? 'ok' : 'bad';
+    li.textContent = `${ok ? '✓' : '✗'} stanza ${k + 1}: ${text}`;
+    return li;
+  }));
+}
+
+function say(text) { $('message').textContent = text || ''; }
+
+function download(name, text, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function button(label, onclick) {
+  const b = document.createElement('button');
+  b.className = 'small';
+  b.textContent = label;
+  b.onclick = onclick;
+  return b;
+}
+
+$('guess').onclick = async () => {
+  say('');
+  try {
+    layout.value = await backend.syllables($('poem').value, Number($('target').value) || 10);
+    refresh();
+  } catch (e) { say(e.message); }
+};
+
+$('show').onclick = async () => {
+  say('');
+  $('show').disabled = true;
+  $('tilings').replaceChildren();
+  try {
+    const seed = Math.floor(Math.random() * 1e9);
+    const data = await backend.solve(layout.value, Number($('howmany').value), seed, Number($('cellw').value) || 20, Number($('cellh').value) || 14);
+    if (data.error) { say(data.error); return; }
+    say(data.notes.join(' · '));
+    $('tilings').replaceChildren(...data.tilings.map((t, i) => {
+      const card = document.createElement('div');
+      card.className = 'tiling';
+      const picture = document.createElement('div');
+      picture.innerHTML = t.svg;
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.append(
+        button('SVG (colour)', () => download(`poem-${i + 1}-colour.svg`, t.svg, 'image/svg+xml')),
+        button('SVG (laser)', () => download(`poem-${i + 1}-laser.svg`, t.laser, 'image/svg+xml')),
+        button('Piece grid (.txt)', () => download(`poem-${i + 1}-grid.txt`, t.grid, 'text/plain')),
+      );
+      card.append(picture, row);
+      return card;
+    }));
+  } catch (e) { say(e.message); } finally { $('show').disabled = false; }
+};
+
+// Draws the state of the running or latest count; returns true while it is still running.
+function showCount(job) {
+  const fmt = n => Number(n).toLocaleString('en-US');
+  $('counts').replaceChildren(...job.stanzas.map(s => {
+    const div = document.createElement('div');
+    div.className = 'stanza';
+    if (s.count !== null) {
+      div.innerHTML = `${s.label}: <span class="big">${fmt(s.count)} tilings</span> <span class="hint">(${s.seconds} s)</span>`;
+    } else if (s.total) {
+      div.innerHTML = `${s.label}: <progress max="${s.total}" value="${s.done}"></progress> ${fmt(s.tilings)} so far`;
+    } else {
+      div.textContent = `${s.label}: waiting`;
+    }
+    return div;
+  }));
+  if (job.error) say(job.error === 'cancelled' ? 'Count cancelled.' : job.error);
+  $('cancel').hidden = !job.running;
+  $('count').disabled = job.running;
+  return job.running;
+}
+
+$('count').onclick = async () => {
+  say('');
+  try { await backend.count(layout.value); } catch (e) { say(e.message); }
+};
+
+$('cancel').onclick = () => backend.cancel();
+
+async function post(path, body) {
+  const r = await fetch(path, { method: 'POST', body });
+  if (!r.ok) throw new Error(await r.text());
+  return r;
+}
+
+// Talks to the native app that served this page.
+function httpBackend() {
+  const poll = async () => {
+    if (showCount(await (await fetch('api/count')).json())) setTimeout(poll, 400);
+  };
+  poll();
+  return {
+    note: 'Connected to the local app; counting uses every core.',
+    syllables: async (text, target) => (await post('api/syllables?target=' + target, text)).text(),
+    solve: async (text, n, seed, w, h) => (await post(`api/solve?n=${n}&seed=${seed}&w=${w}&h=${h}`, text)).json(),
+    count: async text => {
+      const data = await (await post('api/count', text)).json();
+      if (data.error) throw new Error(data.error);
+      poll();
+    },
+    cancel: () => post('api/cancel', ''),
+  };
+}
+
+// Runs inside a worker: answers requests with the compiled solver.
+function workerMain() {
+  let binary, wasm;
+  const load = async () => { wasm = (await WebAssembly.instantiate(binary, {})).instance.exports; };
+  const pass = s => {
+    const b = new TextEncoder().encode(s), p = wasm.alloc(b.length);
+    new Uint8Array(wasm.memory.buffer, p, b.length).set(b);
+    return [p, b.length];
+  };
+  const result = () => new TextDecoder().decode(new Uint8Array(wasm.memory.buffer, wasm.result_ptr(), wasm.result_len()));
+  const open = async (text, stanza) => {
+    for (let mb = 512; mb >= 32; mb /= 2) {
+      try {
+        const total = wasm.open(...pass(text), stanza, mb);
+        if (total < 0) throw new Error(result());
+        return total;
+      } catch (e) {
+        if (!(e instanceof WebAssembly.RuntimeError) && !(e instanceof RangeError)) throw e;
+        await load();
+      }
+    }
+    throw new Error('not enough memory to count');
+  };
+  const ops = {
+    syllables: m => { wasm.syllables(...pass(m.text), m.target); return result(); },
+    solve: m => { wasm.solve(...pass(m.text), m.n, m.seed, m.w, m.h); return JSON.parse(result()); },
+    stanzas: m => { wasm.stanzas(...pass(m.text)); return JSON.parse(result()); },
+    count: async m => {
+      const total = await open(m.text, m.stanza);
+      let tilings = 0;
+      for (let from = 0; from < total; from += 4) {
+        tilings += wasm.count_range(from, Math.min(from + 4, total));
+        postMessage({ progress: { stanza: m.stanza, done: Math.min(from + 4, total), total, tilings } });
+      }
+      return tilings;
+    },
+  };
+  let ready;
+  onmessage = async ({ data: m }) => {
+    if (m.binary) { binary = m.binary; ready = load(); return; }
+    try {
+      await ready;
+      postMessage({ id: m.id, value: await ops[m.op](m) });
+    } catch (e) {
+      postMessage({ id: m.id, error: e.message });
+    }
+  };
+}
+
+// Runs the solver in this browser as WebAssembly.
+async function wasmBackend() {
+  const embedded = $('wasm');
+  const binary = embedded
+    ? Uint8Array.from(atob(embedded.textContent.trim()), c => c.charCodeAt(0)).buffer
+    : await (await fetch('count_the_ways.wasm')).arrayBuffer();
+  await WebAssembly.compile(binary);
+  const source = URL.createObjectURL(new Blob([`(${workerMain})()`], { type: 'text/javascript' }));
+
+  // Starts a worker and returns a function that sends it a request; progress messages go to onprogress.
+  const start = onprogress => {
+    const worker = new Worker(source), waiting = new Map();
+    let next = 0;
+    worker.onmessage = ({ data: m }) => {
+      if (m.progress) return onprogress(m.progress);
+      const { resolve, reject } = waiting.get(m.id);
+      waiting.delete(m.id);
+      m.error === undefined ? resolve(m.value) : reject(new Error(m.error));
+    };
+    worker.postMessage({ binary });
+    const call = (op, args) => new Promise((resolve, reject) => {
+      waiting.set(++next, { resolve, reject });
+      worker.postMessage({ id: next, op, ...args });
+    });
+    call.stop = () => worker.terminate();
+    return call;
+  };
+
+  const call = start();
+  let counter = null, job = null;
+  const finish = error => {
+    counter.stop();
+    counter = null;
+    job.running = false;
+    job.error = error;
+    showCount(job);
+  };
+  return {
+    note: 'Running in this browser on one core: counting an 8 × 10 stanza can take many minutes. The command-line app uses every core.',
+    syllables: (text, target) => call('syllables', { text, target }),
+    solve: (text, n, seed, w, h) => call('solve', { text, n, seed, w, h }),
+    count: async text => {
+      if (counter) return;
+      const { labels, error } = await call('stanzas', { text });
+      if (error) throw new Error(error);
+      const mine = job = { running: true, error: null, stanzas: labels.map(label => ({ label, done: 0, total: 0, tilings: 0, count: null, seconds: 0 })) };
+      counter = start(p => { if (job === mine) { Object.assign(job.stanzas[p.stanza], p); showCount(job); } });
+      const run = counter;
+      showCount(job);
+      for (const [stanza, s] of job.stanzas.entries()) {
+        const began = performance.now();
+        try {
+          s.count = await run('count', { text, stanza });
+        } catch (e) {
+          if (job === mine && counter === run) finish(e.message);
+          return;
+        }
+        s.seconds = ((performance.now() - began) / 1000).toFixed(1);
+        showCount(job);
+      }
+      finish(null);
+    },
+    cancel: () => { if (counter) finish('cancelled'); },
+  };
+}
+
+// Uses the local app when it is the one serving this page, otherwise the WebAssembly build.
+async function connect() {
+  try {
+    const r = await fetch('api/count');
+    if (r.ok && (r.headers.get('content-type') || '').includes('json')) return httpBackend();
+  } catch (e) {}
+  return wasmBackend();
+}
+
+let backend = { note: '' };
+for (const id of ['guess', 'show', 'count']) $(id).disabled = true;
+connect().then(b => {
+  backend = b;
+  $('backend').textContent = b.note;
+  for (const id of ['guess', 'show', 'count']) $(id).disabled = false;
+}, e => say('Could not load the solver: ' + e.message));
+
+layout.addEventListener('input', refresh);
+layout.addEventListener('scroll', () => { gutter.scrollTop = layout.scrollTop; });
+refresh();
+</script>
+</body>
+</html>
