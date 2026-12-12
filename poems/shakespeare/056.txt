@@ -1,0 +1,16 @@
+# Shakespeare, Sonnet 56. Text and syllables from github.com/pappubahry/scansion_stats.
+Sweet love, re|new thy force; be it not said
+Thy edge should blun|ter be than ap|pe|tite,
+Which but to-|day by fee|ding is al|lay'd,
+To-|mor|row shar|pen'd in his for|mer might:
+So, love, be thou; al|though to-|day thou fill
+Thy hun|gry eyes even till they wink with fullness,
+To-|mor|row see a|gain, and do not kill
+The spirit of love with a per|pe|tual dulness.
+
+Let this sad inte|rim like the o|cean be
+Which parts the shore, where two con|trac|ted new
+Come dai|ly to the banks, that, when they see
+Re|turn of love, more blest may be the view;
+Or call it win|ter, which, being full of care,
+Makes sum|mer's wel|come thrice more wish'd, more rare.

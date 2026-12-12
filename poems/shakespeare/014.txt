@@ -1,0 +1,16 @@
+# Shakespeare, Sonnet 14. Text and syllables from github.com/pappubahry/scansion_stats.
+Not from the stars do I my jud|gement pluck;
+And yet me|thinks I have as|tro|no|my,
+But not to tell of good or e|vil luck,
+Of plagues, of dearths, or sea|sons' qua|li|ty;
+Nor can I for|tune to brief mi|nutes tell,
+Poin|ting to each his thun|der, rain and wind,
+Or say with prin|ces if it shall go well,
+By oft pre|dict that I in hea|ven find:
+
+But from thine eyes my know|ledge I de|rive,
+And, con|stant stars, in them I read such art
+As “truth and beau|ty shall to|ge|ther thrive,
+If from thy|self to store thou wouldst con|vert”;
+Or else of thee this I pro|gnos|ti|cate:
+“Thy end is truth's and beau|ty's doom and date.”

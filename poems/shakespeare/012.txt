@@ -1,0 +1,16 @@
+# Shakespeare, Sonnet 12. Text and syllables from github.com/pappubahry/scansion_stats.
+When I do count the clock that tells the time,
+And see the brave day sunk in hi|deous night;
+When I be|hold the vi|o|let past prime,
+And sa|ble curls all sil|ver'd o'er with white;
+When lof|ty trees I see bar|ren of leaves,
+Which erst from heat did ca|no|py the herd,
+And sum|mer's green all gir|ded up in sheaves,
+Borne on the bier with white and bris|tly beard,
+
+Then of thy beau|ty do I ques|tion make,
+That thou a|mong the wastes of time must go,
+Since sweets and beau|ties do them|selves for|sake
+And die as fast as they see o|thers grow;
+And no|thing 'gainst Time's scythe can make de|fence
+Save breed, to brave him when he takes thee hence.

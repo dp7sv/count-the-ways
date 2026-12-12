@@ -1,0 +1,16 @@
+# Shakespeare, Sonnet 64. Text and syllables from github.com/pappubahry/scansion_stats.
+When I have seen by Time's fell hand de|faced
+The rich-|proud cost of ou|tworn bu|ried age;
+When some|time lof|ty towers I see down-|razed,
+And brass e|ter|nal slave to mor|tal rage;
+When I have seen the hun|gry o|cean gain
+Ad|van|tage on the king|dom of the shore,
+And the firm soil win of the wate|ry main,
+In|crea|sing store with loss and loss with store;
+
+When I have seen such in|ter|change of state,
+Or state it|self con|foun|ded to de|cay;
+Ru|in hath taught me thus to ru|mi|nate,
+That Time will come and take my love a|way.
+This thought is as a death, which can|not choose
+But weep to have that which it fears to lose.

@@ -1,0 +1,17 @@
+# Shakespeare, Sonnet 145. Text and syllables from github.com/pappubahry/scansion_stats.
+# Tetrameter: eight cells a line, so no set of pieces fits it.
+Those lips that Love's own hand did make
+Breath'd forth the sound that said “I hate,”
+To me that lan|guish'd for her sake:
+But when she saw my woe|ful state,
+Straight in her heart did mer|cy come,
+Chi|ding that tongue that e|ver sweet
+Was used in gi|ving gen|tle doom;
+And taught it thus a|new to greet;
+
+“I hate” she al|ter'd with an end,
+That fol|low'd it as gen|tle day
+Doth fol|low night, who, like a fiend,
+From heaven to hell is flown a|way;
+“I hate” from hate a|way she threw,
+And sav'd my life, sa|ying “not you.”

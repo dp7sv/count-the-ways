@@ -1,0 +1,16 @@
+# Shakespeare, Sonnet 121. Text and syllables from github.com/pappubahry/scansion_stats.
+'Tis bet|ter to be vile than vile es|teemed,
+When not to be re|ceives re|proach of being,
+And the just plea|sure lost, which is so deemed
+Not by our fee|ling, but by o|thers' seeing:
+For why should o|thers' false a|dulte|rate eyes
+Give sa|lu|ta|tion to my spor|tive blood?
+Or on my frail|ties why are frai|ler spies,
+Which in their wills count bad what I think good?
+
+No, I am that I am, and they that level
+At my a|bu|ses reck|on up their own:
+I may be straight, though they them|selves be bevel;
+By their rank thoughts my deeds must not be shown;
+Un|less this gene|ral e|vil they main|tain,
+All men are bad and in their bad|ness reign.

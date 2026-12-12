@@ -1,0 +1,16 @@
+# Shakespeare, Sonnet 116. Text and syllables from github.com/pappubahry/scansion_stats.
+Let me not to the mar|riage of true minds
+Ad|mit im|pe|di|ments. Love is not love
+Which al|ters when it al|te|ra|tion finds,
+Or bends with the re|mo|ver to re|move:
+O, no! it is an e|ver-|fi|xed mark,
+That looks on tem|pests and is ne|ver shaken;
+It is the star to eve|ry wande|ring bark,
+Whose worth's un|known, al|though his height be taken.
+
+Love's not Time's fool, though ro|sy lips and cheeks
+Wi|thin his ben|ding sic|kle's com|pass come;
+Love al|ters not with his brief hours and weeks,
+But bears it out even to the edge of doom.
+If this be er|ror and u|pon me proved,
+I ne|ver writ, nor no man e|ver loved.

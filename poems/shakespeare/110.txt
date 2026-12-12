@@ -1,0 +1,16 @@
+# Shakespeare, Sonnet 110. Text and syllables from github.com/pappubahry/scansion_stats.
+A|las, 'tis true I have gone here and there,
+And made my|self a mo|tley to the view,
+Gor'd mine own thoughts, sold cheap what is most dear,
+Made old of|fen|ces of af|fec|tions new;
+Most true it is that I have look'd on truth
+As|kance and stran|gely: but, by all a|bove,
+These blen|ches gave my heart a|no|ther youth,
+And worse es|says prov'd thee my best of love.
+
+Now all is done, have what shall have no end:
+Mine ap|pe|tite I ne|ver more will grind
+On ne|wer proof, to try an ol|der friend,
+A god in love, to whom I am con|fin'd.
+Then give me wel|come, next my heaven the best,
+Even to thy pure and most most lo|ving breast.

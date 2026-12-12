@@ -1,0 +1,16 @@
+# Shakespeare, Sonnet 103. Text and syllables from github.com/pappubahry/scansion_stats.
+A|lack, what po|ver|ty my Muse brings forth,
+That ha|ving such a scope to show her pride,
+The ar|gu|ment, all bare, is of more worth
+Than when it hath my ad|ded praise be|side!
+O, blame me not, if I no more can write!
+Look in your glass, and there ap|pears a face
+That o|ver-|goes my blunt in|ven|tion quite,
+Dul|ling my lines and do|ing me dis|grace.
+
+Were it not sin|ful then, stri|ving to mend,
+To mar the sub|ject that be|fore was well?
+For to no o|ther pass my ver|ses tend
+Than of your gra|ces and your gifts to tell;
+And more, much more, than in my verse can sit,
+Your own glass shows you when you look in it.

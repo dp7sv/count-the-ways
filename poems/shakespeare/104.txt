@@ -1,0 +1,16 @@
+# Shakespeare, Sonnet 104. Text and syllables from github.com/pappubahry/scansion_stats.
+To me, fair friend, you ne|ver can be old,
+For as you were when first your eye I ey'd,
+Such seems your beau|ty still. Three win|ters cold
+Have from the fo|rests shook three sum|mers' pride,
+Three beau|teous springs to yel|low au|tumn turn'd
+In pro|cess of the sea|sons have I seen,
+Three A|pril per|fumes in three hot Junes burn'd,
+Since first I saw you fresh, which yet are green.
+
+Ah! yet doth beau|ty, like a di|al-|hand,
+Steal from his fi|gure and no pace per|ceiv'd;
+So your sweet hue, which me|thinks still doth stand,
+Hath mo|tion, and mine eye may be de|ceiv'd:
+For fear of which, hear this, thou age un|bred;
+Ere you were born was beau|ty's sum|mer dead.

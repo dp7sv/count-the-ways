@@ -1,0 +1,16 @@
+# Shakespeare, Sonnet 26. Text and syllables from github.com/pappubahry/scansion_stats.
+Lord of my love, to whom in vas|sa|lage
+Thy me|rit hath my du|ty stron|gly knit,
+To thee I send this writ|ten am|bas|sage,
+To wit|ness du|ty, not to show my wit:
+Du|ty so great, which wit so poor as mine
+May make seem bare, in wan|ting words to show_it,
+But that I hope some good con|ceit of thine
+In thy soul's thought, all na|ked, will bes|tow_it;
+
+Till what|so|e|ver star that guides my moving,
+Points on me gra|cious|ly with fair as|pect,
+And puts ap|pa|rel on my tat|ter'd loving,
+To show me wor|thy of thy sweet res|pect:
+Then may I dare to boast how I do love_thee;
+Till then not show my head where thou mayst prove_me.

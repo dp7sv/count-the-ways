@@ -25,6 +25,17 @@ It runs two ways from the same Rust code:
 - The blank 8x10 took 97 minutes on 12 threads with a 4 GB cache. `results/8x10.checkpoint` holds the count of each of its 39,741 subtrees.
 - The octave count depends on how line 5 is read. The figure above takes it as `I love thee to the level of ev|ery|day’s`; `results/browning-line5.txt` has the counts for five other readings (160,838 to 7,064,396).
 
+### Shakespeare's sonnets
+
+`poems/shakespeare/` has all 154 laid out, and `results/shakespeare.tsv` says which can be tiled. Of the 151 that are fourteen lines of pentameter:
+
+- 140 octaves have a tiling; the 11 that have none are 4, 7, 33, 35, 53, 66, 67, 116, 122, 125 and 147.
+- 79 sestets have a tiling (median 5 tilings among those; Sonnet 42 has 866).
+- 74 can be tiled as octave and sestet.
+- 149 can be tiled as one 14x10 board, and so can the twelve-line Sonnet 126. Sonnets 66 and 67 cannot.
+
+Sonnet 99 has fifteen lines and 145 is in tetrameter, so no set of pieces fits them.
+
 ## The page
 
 1. Paste a poem and press **Guess syllables**. The guess appears as an editable layout in the notation below; the margin shows the cells in each line and flags lines that don't match their stanza.
@@ -77,6 +88,8 @@ One line of verse per line, a blank line between stanzas, `#` for comments. Ever
 - `_` joins words into one cell: `to_the`.
 
 See `poems/browning.txt`.
+
+The sonnets in `poems/shakespeare/` take their text and syllables from the hand scansion at [pappubahry/scansion_stats](https://github.com/pappubahry/scansion_stats). A line with a feminine ending has eleven syllables, so its last two share the final cell.
 
 ## Syllable guessing
 

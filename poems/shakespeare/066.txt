@@ -1,0 +1,16 @@
+# Shakespeare, Sonnet 66. Text and syllables from github.com/pappubahry/scansion_stats.
+Tir'd with all these, for rest|ful death I cry,
+As, to be|hold de|sert a beg|gar born,
+And nee|dy no|thing trimm'd in jol|li|ty,
+And pu|rest faith un|hap|pi|ly for|sworn,
+And gil|ded ho|nour shame|ful|ly mis|plac'd,
+And mai|den vir|tue rude|ly strum|pe|ted,
+And right per|fec|tion wrong|ful|ly dis|grac'd,
+And strength by lim|ping sway di|sa|bl|ed,
+
+And art made tongue-|tied by au|tho|ri|ty,
+And fol|ly, doc|tor-|like, con|trol|ling skill,
+And sim|ple truth mis|call'd sim|pli|ci|ty,
+And cap|tive good at|ten|ding cap|tain ill:
+Tired with all these, from these would I be gone,
+Save that, to die, I leave my love a|lone.

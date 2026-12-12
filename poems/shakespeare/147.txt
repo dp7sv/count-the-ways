@@ -1,0 +1,16 @@
+# Shakespeare, Sonnet 147. Text and syllables from github.com/pappubahry/scansion_stats.
+My love is as a fe|ver, lon|ging still
+For that which lon|ger nur|seth the di|sease;
+Fee|ding on that which doth pre|serve the ill,
+The_un|cer|tain sic|kly ap|pe|tite to please.
+My rea|son, the phy|si|cian to my love,
+An|gry that his pres|crip|tions are not kept,
+Hath left me, and I despe|rate now ap|prove
+De|sire is death, which phy|sic did ex|cept.
+
+Past cure I am, now rea|son is past care,
+And fran|tic-|mad with e|ver|more un|rest;
+My thoughts and my dis|course as mad|men's are,
+At ran|dom from the truth vain|ly ex|press'd;
+For I have sworn thee fair, and thought thee bright,
+Who art as black as hell, as dark as night.

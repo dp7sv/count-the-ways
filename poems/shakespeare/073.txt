@@ -1,0 +1,16 @@
+# Shakespeare, Sonnet 73. Text and syllables from github.com/pappubahry/scansion_stats.
+That time of year thou mayst in me be|hold,
+When yel|low leaves, or none, or few, do hang
+U|pon those boughs which shake a|gainst the cold,
+Bare rui|ned choirs, where late the sweet birds sang;
+In me thou seest the twi|light of such day
+As af|ter sun|set fa|deth in the west,
+Which by and by black night doth take a|way,
+Death's se|cond self that seals up all in rest;
+
+In me thou seest the glo|wing of such fire
+That on the a|shes of his youth doth lie,
+As the death|bed where|on it must ex|pire,
+Con|sum'd with that which it was nou|rish'd by;
+This thou per|ceiv'st, which makes thy love more strong,
+To love that well, which thou must leave ere long.
