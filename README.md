@@ -109,4 +109,8 @@ No dependencies beyond the Rust standard library.
 
 ## History
 
-This began in 2020 as undergraduate research with Kaan Katircioglu for Brad Pasanek's [puzzle poesis](https://bpasanek.github.io/puzzlepoesis/) project, which laser-cuts sonnets into polyomino puzzles. That code (Java and Python, which counted the 2339 tilings of the 6x10 but could not reach the 8x10) is at https://github.com/dp7sv/Puzzle-Poetry. The 8x10 count here agrees with the figure given on that site.
+The puzzles come from UVA's Puzzle Poetry group, [puzzle poesis](https://bpasanek.github.io/puzzlepoesis/about.html). It began in the summer of 2017, when Neal Curtis and Brad Pasanek started cutting poems into puzzles, first from paper and then by laser from acrylic and wood. Pasanek matched sestets against the known solutions of the 6x10 pentomino problem; the octave, an 8x10 board of pentominoes and tetrominoes, proved much harder to compute.
+
+In 2019 Nathan Brunelle brought the problem into the CS department as undergraduate capstone research. Kaan Katircioglu and I were his second set of capstone students on it. Our code (Java and Python, which counted the 2339 tilings of the 6x10 but could not reach the 8x10) is at https://github.com/dp7sv/Puzzle-Poetry.
+
+This repository is a 2026 rewrite that finishes the job. Its 8x10 count agrees with the figure given on the group's site.
