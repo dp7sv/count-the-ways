@@ -8,7 +8,7 @@ use std::time::Instant;
 const USAGE: &str = "usage:
   count-the-ways serve     [--port N] [--threads N] [--memory MB]
   count-the-ways syllables <verse.txt> [--target N]
-  count-the-ways solve     <poem.txt> [--seed N] [--html FILE] [--whole]
+  count-the-ways solve     <poem.txt> [--seed N] [--whole] [--html FILE] [--font NAME] [--text-size PERCENT] [--fit] [--cell HEIGHT/WIDTH]
   count-the-ways count     <poem.txt | RxC> [--stanza N] [--threads N] [--memory MB] [--memo-left N] [--checkpoint FILE]
   count-the-ways list      <poem.txt | RxC> [--stanza N] [--threads N] --save FILE
   count-the-ways estimate  <poem.txt | RxC> [--stanza N] [--threads N] [--probes N]";
@@ -28,6 +28,10 @@ struct Args {
     save: Option<String>,
     html: Option<String>,
     whole: bool,
+    font: String,
+    text_size: u64,
+    fit: bool,
+    cell: f64,
 }
 
 // Parses the command line.
@@ -50,10 +54,15 @@ fn parse_args() -> Result<Args, String> {
         save: None,
         html: None,
         whole: false,
+        font: "Georgia".into(),
+        text_size: 100,
+        fit: false,
+        cell: 0.7,
     };
     while let Some(flag) = it.next() {
-        if flag == "--whole" {
-            a.whole = true;
+        if flag == "--whole" || flag == "--fit" {
+            a.whole |= flag == "--whole";
+            a.fit |= flag == "--fit";
             continue;
         }
         let v = it.next().ok_or(format!("{flag} needs a value"))?;
@@ -70,10 +79,18 @@ fn parse_args() -> Result<Args, String> {
             "--seed" => a.seed = Some(num()?),
             "--save" => a.save = Some(v),
             "--html" => a.html = Some(v),
+            "--font" => a.font = v,
+            "--text-size" => a.text_size = num()?,
+            "--cell" => a.cell = v.parse().map_err(|_| format!("{flag}: bad number {v}"))?,
             _ => return Err(format!("unknown option {flag}\n{USAGE}")),
         }
     }
     Ok(a)
+}
+
+// Returns the text style asked for on the command line.
+fn style(a: &Args) -> render::Text<'_> {
+    render::Text { font: &a.font, scale: a.text_size as f64 / 100.0, fit: a.fit }
 }
 
 // Turns the target into labelled problems: one blank board for "RxC", otherwise the selected stanzas of a poem file.
@@ -106,7 +123,7 @@ fn solve_whole(a: &Args) -> Result<(), String> {
         Found::Tiling(grid) => {
             println!("{label}:\n{}", pieces::grid_text(&grid));
             if let Some(path) = &a.html {
-                std::fs::write(path, render::page(&render::colour_svg(&[(&poem, &grid)]))).map_err(|e| format!("{path}: {e}"))?;
+                std::fs::write(path, render::page(&render::colour_svg(&[(&poem, &grid)], a.cell, &style(a)))).map_err(|e| format!("{path}: {e}"))?;
             }
         }
         _ => println!("{label}: no tiling exists\n"),
@@ -167,7 +184,7 @@ fn run() -> Result<(), String> {
     }
     if let Some(path) = &a.html {
         let parts: Vec<(&poem::Stanza, &str)> = solved.iter().map(|(s, g)| (*s, g.as_str())).collect();
-        std::fs::write(path, render::page(&render::colour_svg(&parts))).map_err(|e| format!("{path}: {e}"))?;
+        std::fs::write(path, render::page(&render::colour_svg(&parts, a.cell, &style(&a)))).map_err(|e| format!("{path}: {e}"))?;
     }
     Ok(())
 }

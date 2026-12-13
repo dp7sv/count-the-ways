@@ -38,13 +38,20 @@ Sonnet 99 has fifteen lines and 145 is in tetrameter, so no set of pieces fits t
 
 ## The page
 
-1. Paste a poem and press **Guess syllables**. The guess appears as an editable layout in the notation below; the margin shows the cells in each line and flags lines that don't match their stanza.
+1. Paste a poem and press **Guess syllables**, or pick one of the poems in `poems/` from the list above the layout. The guess appears as an editable layout in the notation below; the margin shows the cells in each line and flags lines that don't match their stanza.
 2. **Show tilings** draws up to 12 different tilings, new ones on each press. Each can be downloaded as a colour SVG, a laser SVG, or the grid of piece letters.
 3. **Count all tilings** counts every tiling of each stanza, with progress and a cancel button.
 
 Tick **whole poem as one board** to tile all the stanzas together instead of one by one. Whole boards can be shown but not counted.
 
-The laser SVG is sized in millimetres from the cell size on the page (default 20 x 14 mm per cell): red 0.1 mm lines to cut along the piece edges, black text to engrave. The font is Georgia or the cutter software's serif fallback; convert text to paths there if needed.
+The text options redraw the tilings on show without searching again:
+
+- **text**: word by word at one size, or fitted to each piece, where the words side by side on a piece are set as one phrase and sized and spaced to fill it.
+- **font**: any font installed on the computer. A drawing opened elsewhere needs the same font there.
+- **size**: a percentage of the usual size. For fitted text it is the largest size a phrase may reach.
+- **cell size**: sets the shape of the cells in both drawings and the size of the laser one.
+
+The laser SVG is sized in millimetres from the cell size (default 20 x 14 mm per cell): red 0.1 mm lines to cut along the piece edges, black text to engrave. Convert text to paths in the cutter software if needed. Fitted text is sized from estimated letter widths, so check a wide font before cutting.
 
 The footer says whether the page is talking to the native app or running the solver in the browser. In the browser a sestet counts in about a second. The Browning octave took 18 minutes in Firefox on one core of a 2018 laptop, against 1 to 2 minutes for the native app on all twelve threads, so use the native app for octaves.
 
@@ -72,7 +79,7 @@ The native build targets the local CPU (`.cargo/config.toml`).
 
 - `serve` serves the page at http://127.0.0.1:8043/. It only listens on this machine.
 - `syllables` prints the guessed layout for a file of plain verse, aiming for `--target` cells per line (default 10).
-- `solve` prints the first tiling of each stanza and, with `--html`, writes a picture of the tiled poem. `--seed` shuffles the search so a different tiling comes out. `--whole` tiles the poem as one board; in its grid the second copy of a piece is marked with an apostrophe (`F'`).
+- `solve` prints the first tiling of each stanza and, with `--html`, writes a picture of the tiled poem. `--seed` shuffles the search so a different tiling comes out. `--whole` tiles the poem as one board; in its grid the second copy of a piece is marked with an apostrophe (`F'`). `--font`, `--text-size` (percent), `--fit` and `--cell` (cell height over width) set the picture's text as on the page.
 - `count` counts every tiling. `--checkpoint` makes a long run resumable: rerun the same command to continue. `--memory` is the size of the counting cache in MB (default 2048).
 - `list` writes every tiling to a file, one per line, as rows of piece letters (`FILNPTUVWXYZ` pentominoes, `iotsl` tetrominoes).
 - `estimate` predicts the tiling count and search size from random probes, to see whether `count` is feasible. It is noisy and tends to come out low.
@@ -87,7 +94,7 @@ One line of verse per line, a blank line between stanzas, `#` for comments. Ever
 - `|` splits a word into cells: `can|dle|light` is three cells that must stay on one piece.
 - `_` joins words into one cell: `to_the`.
 
-See `poems/browning.txt`.
+See `poems/browning.txt`. Every `.txt` file under `poems/` is built into the app and offered on the page, titled by its first comment line up to the first full stop.
 
 The sonnets in `poems/shakespeare/` take their text and syllables from the hand scansion at [pappubahry/scansion_stats](https://github.com/pappubahry/scansion_stats). A line with a feminine ending has eleven syllables, so its last two share the final cell.
 
@@ -122,6 +129,7 @@ There is no pronunciation dictionary, only spelling rules plus a short table of 
     src/serve.rs       local HTTP server (native only)
     src/main.rs        command line (native only)
     docs/index.html    the page
+    build.rs           bundles the poems in poems/ into the app
 
 No dependencies beyond the Rust standard library.
 

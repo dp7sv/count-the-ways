@@ -1,7 +1,10 @@
 use crate::poem::{self, Stanza};
 use crate::solver::{Found, Problem};
 use crate::whole::Whole;
-use crate::{pieces, render};
+use crate::render::{self, Text};
+use crate::pieces;
+
+include!(concat!(env!("OUT_DIR"), "/poems.rs"));
 
 // Boards a single tiling search may visit before giving up.
 const SOLVE_BUDGET: u64 = 100_000_000;
@@ -50,10 +53,27 @@ pub fn labels(layout: &str) -> String {
     }
 }
 
-// Finds up to n different tilings and returns them as JSON: one drawn, stacked poem per tiling, plus a note for each
-// board that could not be tiled. The boards are the stanzas, or with `whole` the poem as a single board.
-pub fn solve(layout: &str, n: u64, seed: u64, cell_w: f64, cell_h: f64, whole: bool) -> String {
-    let boards = match stanzas(layout).and_then(|s| if whole { poem::join(&s).map(|j| vec![j]) } else { Ok(s) }) {
+// Returns the boards of a layout: its stanzas, or with `whole` the poem as a single board.
+fn boards(layout: &str, whole: bool) -> Result<Vec<Stanza>, String> {
+    stanzas(layout).and_then(|s| if whole { poem::join(&s).map(|j| vec![j]) } else { Ok(s) })
+}
+
+// Returns the poems that come with the app as JSON, each with a title taken from its first comment line.
+pub fn poems() -> String {
+    let items: Vec<String> = POEMS
+        .iter()
+        .map(|(name, text)| {
+            let title = text.lines().next().and_then(|l| l.strip_prefix('#')).map_or(*name, |l| l.split(". ").next().unwrap_or(l).trim());
+            format!("{{\"title\":{},\"text\":{}}}", json(title), json(text))
+        })
+        .collect();
+    format!("[{}]", items.join(","))
+}
+
+// Finds up to n different tilings and returns them as JSON, plus a note for each board that could not be tiled.
+// Each tiling has its piece grid as text and, as `parts`, one "board:grid" line per tiled board for draw.
+pub fn solve(layout: &str, n: u64, seed: u64, whole: bool) -> String {
+    let boards = match boards(layout, whole) {
         Ok(s) => s,
         Err(e) => return error(&e),
     };
@@ -91,20 +111,59 @@ pub fn solve(layout: &str, n: u64, seed: u64, cell_w: f64, cell_h: f64, whole: b
         }
         grids.push(found);
     }
-    let solved: Vec<(&Stanza, &Vec<String>)> = boards.iter().zip(&grids).filter(|(_, g)| !g.is_empty()).collect();
+    let solved: Vec<(usize, &Vec<String>)> = grids.iter().enumerate().filter(|(_, g)| !g.is_empty()).collect();
     let most = solved.iter().map(|(_, g)| g.len()).max().unwrap_or(0);
     let tilings: Vec<String> = (0..most)
         .map(|k| {
-            let parts: Vec<(&Stanza, &str)> = solved.iter().map(|(s, g)| (*s, g[k % g.len()].as_str())).collect();
-            let text: Vec<String> = parts.iter().map(|(_, g)| pieces::grid_text(g)).collect();
-            format!(
-                "{{\"svg\":{},\"laser\":{},\"grid\":{}}}",
-                json(&render::colour_svg(&parts)),
-                json(&render::laser_svg(&parts, cell_w.clamp(1.0, 500.0), cell_h.clamp(1.0, 500.0))),
-                json(&text.join("\n"))
-            )
+            let picked: Vec<(usize, &str)> = solved.iter().map(|(i, g)| (*i, g[k % g.len()].as_str())).collect();
+            let parts: Vec<String> = picked.iter().map(|(i, g)| format!("{i}:{g}")).collect();
+            let text: Vec<String> = picked.iter().map(|(_, g)| pieces::grid_text(g)).collect();
+            format!("{{\"parts\":{},\"grid\":{}}}", json(&parts.join("\n")), json(&text.join("\n")))
         })
         .collect();
     let notes: Vec<String> = notes.iter().map(|n| json(n)).collect();
     format!("{{\"tilings\":[{}],\"notes\":[{}]}}", tilings.join(","), notes.join(","))
+}
+
+// Draws one tiling as JSON holding the colour and laser pictures. The input is the font family on its first line,
+// then the `parts` lines that solve returned, a blank line, and the layout they belong to.
+pub fn draw(input: &str, whole: bool, fit: bool, scale: f64, cell_w: f64, cell_h: f64) -> String {
+    let Some((head, layout)) = input.split_once("\n\n") else {
+        return error("nothing to draw");
+    };
+    let boards = match boards(layout, whole) {
+        Ok(s) => s,
+        Err(e) => return error(&e),
+    };
+    let (cell_w, cell_h) = (cell_w.clamp(1.0, 500.0), cell_h.clamp(1.0, 500.0));
+    let mut lines = head.lines();
+    let style = Text { font: lines.next().unwrap_or(""), scale: scale.clamp(0.2, 5.0), fit };
+    let mut parts: Vec<(&Stanza, &str)> = Vec::new();
+    for line in lines {
+        let part = line.split_once(':').and_then(|(i, grid)| Some((boards.get(i.parse::<usize>().ok()?)?, grid)));
+        match part {
+            Some((board, grid)) if grid.split(' ').count() == board.rows && grid.split(' ').all(|r| r.chars().count() == board.cols) => parts.push((board, grid)),
+            _ => return error("the tiling does not match the layout"),
+        }
+    }
+    format!(
+        "{{\"svg\":{},\"laser\":{}}}",
+        json(&render::colour_svg(&parts, cell_h / cell_w, &style)),
+        json(&render::laser_svg(&parts, cell_w, cell_h, &style))
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bundled_browning_solves_and_draws_fitted_phrases() {
+        let (_, layout) = POEMS.iter().find(|(name, _)| *name == "browning").unwrap();
+        let found = solve(layout, 1, 1, false);
+        let parts = found.split("\"parts\":\"").nth(1).unwrap().split('"').next().unwrap().replace("\\n", "\n");
+        let drawn = draw(&format!("Georgia\n{parts}\n\n{layout}"), false, true, 1.0, 20.0, 14.0);
+        assert!(drawn.starts_with("{\"svg\""), "{drawn}");
+        assert!(drawn.contains("letter-spacing"));
+    }
 }

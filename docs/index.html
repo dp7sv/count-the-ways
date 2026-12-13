@@ -74,6 +74,9 @@
 
     <section class="panel">
       <h2>2 · Syllable layout</h2>
+      <div class="row">
+        <label>or load a poem <select id="pick"><option value="">choose…</option></select></label>
+      </div>
       <div class="editor">
         <pre id="gutter" aria-hidden="true"></pre>
         <textarea id="layout" spellcheck="false" placeholder="How do I love thee? Let me count the ways.&#10;My soul can reach, when feel|ing out of sight"></textarea>
@@ -91,9 +94,15 @@
       <label><input id="whole" type="checkbox"> whole poem as one board</label>
       <button id="count">Count all tilings</button>
       <button id="cancel" hidden>Cancel count</button>
-      <span style="flex:1"></span>
-      <label>laser cell size, mm <input id="cellw" type="number" min="1" max="500" value="20"> × <input id="cellh" type="number" min="1" max="500" value="14"></label>
     </div>
+    <div class="row">
+      <label>text <select id="fit"><option value="0">word by word</option><option value="1">fitted to each piece</option></select></label>
+      <label>font <input id="font" type="text" list="fonts" value="Georgia" size="18" spellcheck="false"></label>
+      <datalist id="fonts"><option>Georgia</option><option>Garamond</option><option>EB Garamond</option><option>IM Fell DW Pica</option><option>Baskerville</option><option>Palatino</option><option>Times New Roman</option><option>Helvetica</option><option>Courier New</option></datalist>
+      <label>size, % <input id="scale" type="number" min="20" max="500" step="5" value="100"></label>
+      <label>cell size, mm <input id="cellw" type="number" min="1" max="500" value="20"> × <input id="cellh" type="number" min="1" max="500" value="14"></label>
+    </div>
+    <p class="hint">The text options redraw the tilings already shown. Any font installed on this computer works; a drawing opened elsewhere needs the same font there.</p>
     <div id="counts"></div>
     <div id="message" class="message" role="status"></div>
     <div id="tilings"></div>
@@ -134,7 +143,7 @@ function describeWhole(counts) {
   return [true, `${counts.length} × ${distinct[0]} — ${sets(pent)} 12 pentominoes${tet ? ` + ${sets(tet)} 5 tetrominoes` : ''}`];
 }
 
-let counting = false;
+let counting = false, poems = [];
 
 // Rebuilds the margin of per-line cell counts and the stanza summary.
 function refresh() {
@@ -200,20 +209,41 @@ $('guess').onclick = async () => {
   } catch (e) { say(e.message); }
 };
 
+// The tilings on show, with what they were found for, and a counter that lets a newer redraw overtake an older one.
+let shown = null, drawing = 0;
+
+// Draws the tilings on show in the current text style.
+async function redraw() {
+  if (!shown) return;
+  const mine = ++drawing;
+  const style = { font: $('font').value, fit: $('fit').value === '1', scale: (Number($('scale').value) || 100) / 100, w: Number($('cellw').value) || 20, h: Number($('cellh').value) || 14 };
+  try {
+    for (const t of shown.tilings) {
+      const d = await backend.draw(`${style.font.replace(/\s+/g, ' ')}\n${t.parts}\n\n${shown.text}`, shown.whole, style);
+      if (mine !== drawing) return;
+      if (d.error) { say(d.error); return; }
+      Object.assign(t, d);
+      t.picture.innerHTML = d.svg;
+    }
+  } catch (e) { say(e.message); }
+}
+
 $('show').onclick = async () => {
   say('');
   $('show').disabled = true;
   $('tilings').replaceChildren();
+  shown = null;
   try {
     const seed = Math.floor(Math.random() * 1e9);
-    const data = await backend.solve(layout.value, Number($('howmany').value), seed, Number($('cellw').value) || 20, Number($('cellh').value) || 14, $('whole').checked);
+    const text = layout.value, whole = $('whole').checked;
+    const data = await backend.solve(text, Number($('howmany').value), seed, whole);
     if (data.error) { say(data.error); return; }
     say(data.notes.join(' · '));
+    shown = { text, whole, tilings: data.tilings };
     $('tilings').replaceChildren(...data.tilings.map((t, i) => {
       const card = document.createElement('div');
       card.className = 'tiling';
-      const picture = document.createElement('div');
-      picture.innerHTML = t.svg;
+      t.picture = document.createElement('div');
       const row = document.createElement('div');
       row.className = 'row';
       row.append(
@@ -221,10 +251,20 @@ $('show').onclick = async () => {
         button('SVG (laser)', () => download(`poem-${i + 1}-laser.svg`, t.laser, 'image/svg+xml')),
         button('Piece grid (.txt)', () => download(`poem-${i + 1}-grid.txt`, t.grid, 'text/plain')),
       );
-      card.append(picture, row);
+      card.append(t.picture, row);
       return card;
     }));
+    await redraw();
   } catch (e) { say(e.message); } finally { $('show').disabled = false; }
+};
+
+for (const id of ['fit', 'font', 'scale', 'cellw', 'cellh']) $(id).addEventListener('input', redraw);
+
+$('pick').onchange = () => {
+  const poem = poems[$('pick').value];
+  if (!poem) return;
+  layout.value = poem.text;
+  refresh();
 };
 
 // Draws the state of the running or latest count; returns true while it is still running.
@@ -271,7 +311,9 @@ function httpBackend() {
   return {
     note: 'Connected to the local app; counting uses every core.',
     syllables: async (text, target) => (await post('api/syllables?target=' + target, text)).text(),
-    solve: async (text, n, seed, w, h, whole) => (await post(`api/solve?n=${n}&seed=${seed}&w=${w}&h=${h}&whole=${whole ? 1 : 0}`, text)).json(),
+    solve: async (text, n, seed, whole) => (await post(`api/solve?n=${n}&seed=${seed}&whole=${whole ? 1 : 0}`, text)).json(),
+    draw: async (input, whole, o) => (await post(`api/draw?whole=${whole ? 1 : 0}&fit=${o.fit ? 1 : 0}&scale=${o.scale}&w=${o.w}&h=${o.h}`, input)).json(),
+    poems: async () => (await fetch('api/poems')).json(),
     count: async text => {
       const data = await (await post('api/count', text)).json();
       if (data.error) throw new Error(data.error);
@@ -306,7 +348,9 @@ function workerMain() {
   };
   const ops = {
     syllables: m => { wasm.syllables(...pass(m.text), m.target); return result(); },
-    solve: m => { wasm.solve(...pass(m.text), m.n, m.seed, m.w, m.h, m.whole ? 1 : 0); return JSON.parse(result()); },
+    solve: m => { wasm.solve(...pass(m.text), m.n, m.seed, m.whole ? 1 : 0); return JSON.parse(result()); },
+    draw: m => { wasm.draw(...pass(m.input), m.whole ? 1 : 0, m.fit ? 1 : 0, m.scale, m.w, m.h); return JSON.parse(result()); },
+    poems: () => { wasm.poems(); return JSON.parse(result()); },
     stanzas: m => { wasm.stanzas(...pass(m.text)); return JSON.parse(result()); },
     count: async m => {
       const total = await open(m.text, m.stanza);
@@ -370,7 +414,9 @@ async function wasmBackend() {
   return {
     note: 'Running in this browser on one core: counting an 8 × 10 stanza can take many minutes. The command-line app uses every core.',
     syllables: (text, target) => call('syllables', { text, target }),
-    solve: (text, n, seed, w, h, whole) => call('solve', { text, n, seed, w, h, whole }),
+    solve: (text, n, seed, whole) => call('solve', { text, n, seed, whole }),
+    draw: (input, whole, o) => call('draw', { input, whole, ...o }),
+    poems: () => call('poems', {}),
     count: async text => {
       if (counter) return;
       const { labels, error } = await call('stanzas', { text });
@@ -412,6 +458,10 @@ connect().then(b => {
   $('backend').textContent = b.note;
   for (const id of ['guess', 'show', 'count']) $(id).disabled = false;
   refresh();
+  return b.poems();
+}).then(list => {
+  poems = list;
+  $('pick').append(...list.map((poem, i) => new Option(poem.title, i)));
 }, e => say('Could not load the solver: ' + e.message));
 
 layout.addEventListener('input', refresh);
