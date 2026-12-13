@@ -34,7 +34,12 @@
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
   label { color: var(--muted); font-size: 13px; }
   input[type=checkbox] { accent-color: var(--accent); vertical-align: -2px; }
-  input[type=number], select { width: 64px; padding: 5px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font: inherit; }
+  input[type=number], input[type=text], select { width: 64px; padding: 5px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font: inherit; }
+  select { width: auto; max-width: 100%; }
+  input[type=text] { width: 170px; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px; margin-bottom: 8px; }
+  .head h2 { margin: 0; flex: none; }
+  .head select { flex: 0 1 300px; min-width: 0; padding: 3px 6px; font-size: 13px; }
   button { padding: 7px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--fg); font: inherit; cursor: pointer; }
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 600; }
   button:disabled { opacity: .5; cursor: default; }
@@ -63,7 +68,7 @@
 
   <div class="columns">
     <section class="panel">
-      <h2>1 · Poem</h2>
+      <div class="head"><h2>1 · Poem</h2></div>
       <textarea id="poem" spellcheck="false" placeholder="Paste the poem here, one line of verse per line."></textarea>
       <div class="row">
         <button id="guess" class="primary">Guess syllables →</button>
@@ -73,9 +78,9 @@
     </section>
 
     <section class="panel">
-      <h2>2 · Syllable layout</h2>
-      <div class="row">
-        <label>or load a poem <select id="pick"><option value="">choose…</option></select></label>
+      <div class="head">
+        <h2>2 · Syllable layout</h2>
+        <select id="pick" aria-label="Load a poem"><option value="">Load a poem…</option></select>
       </div>
       <div class="editor">
         <pre id="gutter" aria-hidden="true"></pre>
@@ -97,12 +102,11 @@
     </div>
     <div class="row">
       <label>text <select id="fit"><option value="0">word by word</option><option value="1">fitted to each piece</option></select></label>
-      <label>font <input id="font" type="text" list="fonts" value="Georgia" size="18" spellcheck="false"></label>
-      <datalist id="fonts"><option>Georgia</option><option>Garamond</option><option>EB Garamond</option><option>IM Fell DW Pica</option><option>Baskerville</option><option>Palatino</option><option>Times New Roman</option><option>Helvetica</option><option>Courier New</option></datalist>
+      <label>font <select id="font"></select> <input id="fontname" type="text" aria-label="Font name" placeholder="font name" spellcheck="false" hidden></label>
       <label>size, % <input id="scale" type="number" min="20" max="500" step="5" value="100"></label>
       <label>cell size, mm <input id="cellw" type="number" min="1" max="500" value="20"> × <input id="cellh" type="number" min="1" max="500" value="14"></label>
     </div>
-    <p class="hint">The text options redraw the tilings already shown. Any font installed on this computer works; a drawing opened elsewhere needs the same font there.</p>
+    <p class="hint">The text options redraw the tilings already shown. The font list holds the fonts found on this computer, and <i>other…</i> takes any name; a drawing opened elsewhere needs the same font there.</p>
     <div id="counts"></div>
     <div id="message" class="message" role="status"></div>
     <div id="tilings"></div>
@@ -212,14 +216,40 @@ $('guess').onclick = async () => {
 // The tilings on show, with what they were found for, and a counter that lets a newer redraw overtake an older one.
 let shown = null, drawing = 0;
 
+// Font names to look for on this computer, serif faces first.
+const FONTS = ['Georgia', 'Garamond', 'EB Garamond', 'Cormorant Garamond', 'IM Fell DW Pica', 'IM Fell English', 'Baskerville', 'Libre Baskerville', 'Hoefler Text', 'Palatino', 'Palatino Linotype', 'Book Antiqua', 'P052', 'Cambria', 'Constantia', 'Didot', 'Times New Roman', 'Liberation Serif', 'Nimbus Roman', 'Noto Serif', 'DejaVu Serif', 'Century Schoolbook', 'C059', 'Charter', 'Bitstream Charter', 'Bookman Old Style', 'URW Bookman', 'Apple Chancery', 'Z003', 'Helvetica', 'Helvetica Neue', 'Arial', 'Liberation Sans', 'Noto Sans', 'DejaVu Sans', 'Ubuntu', 'Cantarell', 'Verdana', 'Gill Sans', 'Optima', 'Futura', 'URW Gothic', 'Courier New', 'Liberation Mono', 'DejaVu Sans Mono', 'American Typewriter'];
+
+// Fills the font list with the browser's generic families and the known fonts installed here, one name per face.
+function listFonts() {
+  const pen = document.createElement('canvas').getContext('2d');
+  const width = family => { pen.font = `72px ${family}`; return pen.measureText('Sphinx of black quartz, judge my vow 0123 WMil').width; };
+  const generic = ['serif', 'sans-serif', 'monospace'];
+  const seen = new Set();
+  const found = FONTS.filter(name => {
+    const widths = generic.map(g => width(`"${name}", ${g}`));
+    const key = widths.join();
+    if (widths.every((w, i) => w === width(generic[i])) || seen.has(key)) return false;
+    return seen.add(key);
+  });
+  $('font').append(...generic.map(g => new Option(`${g} (browser default)`, g)), ...found.map(name => new Option(name)), new Option('other…', ''));
+  if (found.includes('Georgia')) $('font').value = 'Georgia';
+}
+listFonts();
+
+// The font to draw with: the one chosen from the list, or the name typed under "other".
+function font() {
+  $('fontname').hidden = $('font').value !== '';
+  return ($('font').value || $('fontname').value).replace(/\s+/g, ' ');
+}
+
 // Draws the tilings on show in the current text style.
 async function redraw() {
   if (!shown) return;
   const mine = ++drawing;
-  const style = { font: $('font').value, fit: $('fit').value === '1', scale: (Number($('scale').value) || 100) / 100, w: Number($('cellw').value) || 20, h: Number($('cellh').value) || 14 };
+  const style = { font: font(), fit: $('fit').value === '1', scale: (Number($('scale').value) || 100) / 100, w: Number($('cellw').value) || 20, h: Number($('cellh').value) || 14 };
   try {
     for (const t of shown.tilings) {
-      const d = await backend.draw(`${style.font.replace(/\s+/g, ' ')}\n${t.parts}\n\n${shown.text}`, shown.whole, style);
+      const d = await backend.draw(`${style.font}\n${t.parts}\n\n${shown.text}`, shown.whole, style);
       if (mine !== drawing) return;
       if (d.error) { say(d.error); return; }
       Object.assign(t, d);
@@ -258,7 +288,8 @@ $('show').onclick = async () => {
   } catch (e) { say(e.message); } finally { $('show').disabled = false; }
 };
 
-for (const id of ['fit', 'font', 'scale', 'cellw', 'cellh']) $(id).addEventListener('input', redraw);
+for (const id of ['fit', 'font', 'fontname', 'scale', 'cellw', 'cellh']) $(id).addEventListener('input', redraw);
+$('font').addEventListener('input', font);
 
 $('pick').onchange = () => {
   const poem = poems[$('pick').value];

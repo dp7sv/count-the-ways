@@ -47,7 +47,7 @@ Tick **whole poem as one board** to tile all the stanzas together instead of one
 The text options redraw the tilings on show without searching again:
 
 - **text**: word by word at one size, or fitted to each piece, where the words side by side on a piece are set as one phrase and sized and spaced to fill it.
-- **font**: any font installed on the computer. A drawing opened elsewhere needs the same font there.
+- **font**: the list holds the browser's default families and the fonts found on the computer from a set of common ones; **other…** takes any installed font by name. A drawing opened elsewhere needs the same font there.
 - **size**: a percentage of the usual size. For fitted text it is the largest size a phrase may reach.
 - **cell size**: sets the shape of the cells in both drawings and the size of the laser one.
 

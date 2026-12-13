@@ -126,10 +126,25 @@ fn words(l: &Layout, w: f64, h: f64, style: &Text) -> String {
     s
 }
 
-// Returns a font family as the value of an SVG attribute, falling back to a serif face.
+// Returns the font families as the value of an SVG attribute: names quoted, generic families bare, serif last.
 fn family(style: &Text) -> String {
-    let name: String = style.font.chars().filter(|c| !matches!(c, '"' | '<' | '>' | '&') && !c.is_control()).take(80).collect();
-    if name.trim().is_empty() { "Georgia, serif".into() } else { format!("{}, serif", name.trim()) }
+    const GENERIC: [&str; 6] = ["serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui"];
+    let mut names: Vec<String> = Vec::new();
+    for part in style.font.split(',').take(8) {
+        let name: String = part.chars().filter(|c| !matches!(c, '"' | '\'' | '\\' | '<' | '>' | '&') && !c.is_control()).take(80).collect();
+        match name.trim() {
+            "" => {}
+            name if GENERIC.contains(&name) => names.push(name.into()),
+            name => names.push(format!("'{name}'")),
+        }
+    }
+    if names.is_empty() {
+        names.push("Georgia".into());
+    }
+    if names.last().map(String::as_str) != Some("serif") {
+        names.push("serif".into());
+    }
+    names.join(", ")
 }
 
 // Fill colour for a piece letter; tetrominoes get a deeper tone than pentominoes, second copies a slightly darker one.
