@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 const PAGE: &str = include_str!("../docs/index.html");
-const MAX_BODY: usize = 1 << 20;
+const MAX_BODY: usize = 32 << 20;
 
 // What the page shows for one stanza of the running or latest count.
 struct StanzaCount {
@@ -37,7 +37,13 @@ struct Request {
     path: String,
     query: String,
     origin: Option<String>,
-    body: String,
+    body: Vec<u8>,
+}
+
+impl Request {
+    fn text(&self) -> String {
+        String::from_utf8_lossy(&self.body).into_owned()
+    }
 }
 
 // Serves the poem page and its API on localhost until the process is stopped.
@@ -92,13 +98,14 @@ fn read_request(stream: &mut TcpStream) -> Option<Request> {
         }
         body.extend_from_slice(&buf[..n]);
     }
-    Some(Request { method, path: path.to_string(), query: query.to_string(), origin: header("origin"), body: String::from_utf8_lossy(&body).into_owned() })
+    Some(Request { method, path: path.to_string(), query: query.to_string(), origin: header("origin"), body })
 }
 
 // Writes an HTTP response and closes the connection.
-fn respond(stream: &mut TcpStream, status: &str, content_type: &str, body: &str) -> std::io::Result<()> {
+fn respond(stream: &mut TcpStream, status: &str, content_type: &str, body: impl AsRef<[u8]>) -> std::io::Result<()> {
+    let body = body.as_ref();
     write!(stream, "HTTP/1.1 {status}\r\nContent-Type: {content_type}; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n", body.len())?;
-    stream.write_all(body.as_bytes())
+    stream.write_all(body)
 }
 
 // Returns the value of a query parameter as a number, or the default.
@@ -119,20 +126,28 @@ fn handle(server: &Arc<Server>, mut stream: TcpStream) -> std::io::Result<()> {
         ("GET", "/") => respond(&mut stream, "200 OK", "text/html", PAGE),
         ("POST", "/api/syllables") => {
             let target = param(&req.query, "target", 10.0) as usize;
-            respond(&mut stream, "200 OK", "text/plain", &syllables::guess(&req.body, target))
+            respond(&mut stream, "200 OK", "text/plain", &syllables::guess(&req.text(), target))
         }
         ("POST", "/api/solve") => {
             let q = |name, default| param(&req.query, name, default);
-            let found = api::solve(&req.body, q("n", 1.0) as u64, q("seed", 1.0) as u64, q("whole", 0.0) != 0.0);
+            let found = api::solve(&req.text(), q("n", 1.0) as u64, q("seed", 1.0) as u64, q("whole", 0.0) != 0.0);
             respond(&mut stream, "200 OK", "application/json", &found)
         }
         ("POST", "/api/draw") => {
             let q = |name, default| param(&req.query, name, default);
-            let drawn = api::draw(&req.body, q("whole", 0.0) != 0.0, q("fit", 0.0) != 0.0, q("scale", 1.0), q("w", 20.0), q("h", 14.0));
+            let drawn = api::draw(&req.text(), q("whole", 0.0) != 0.0, q("fit", 0.0) != 0.0, q("scale", 1.0), q("w", 15.0), q("h", 15.0));
             respond(&mut stream, "200 OK", "application/json", &drawn)
         }
+        ("POST", "/api/stl") => {
+            let q = |name, default| param(&req.query, name, default);
+            match api::stl(&req.text(), q("whole", 0.0) != 0.0, q("fit", 0.0) != 0.0, q("scale", 1.0), q("w", 15.0), q("h", 15.0)) {
+                Ok(file) => respond(&mut stream, "200 OK", "model/stl", &file),
+                Err(e) => respond(&mut stream, "200 OK", "application/json", &error(&e)),
+            }
+        }
+        ("POST", "/api/font") => respond(&mut stream, "200 OK", "application/json", &api::set_font(req.body)),
         ("GET", "/api/poems") => respond(&mut stream, "200 OK", "application/json", &api::poems()),
-        ("POST", "/api/count") => respond(&mut stream, "200 OK", "application/json", &start_count(server, &req.body)),
+        ("POST", "/api/count") => respond(&mut stream, "200 OK", "application/json", &start_count(server, &req.text())),
         ("GET", "/api/count") => respond(&mut stream, "200 OK", "application/json", &count_status(server)),
         ("POST", "/api/cancel") => {
             for s in &server.job.lock().unwrap().stanzas {

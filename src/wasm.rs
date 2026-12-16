@@ -12,10 +12,14 @@ fn set_result(text: String) {
     RESULT.with(|r| *r.borrow_mut() = text.into_bytes());
 }
 
+// Takes back a buffer handed out by alloc.
+unsafe fn take_bytes(ptr: *mut u8, len: usize) -> Vec<u8> {
+    unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(ptr, len)) }.into_vec()
+}
+
 // Takes back a buffer handed out by alloc and reads it as text.
 unsafe fn take(ptr: *mut u8, len: usize) -> String {
-    let bytes = unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(ptr, len)) };
-    String::from_utf8_lossy(&bytes).into_owned()
+    String::from_utf8_lossy(&unsafe { take_bytes(ptr, len) }).into_owned()
 }
 
 // Hands the page a buffer to write an input string into.
@@ -51,6 +55,27 @@ pub unsafe extern "C" fn solve(ptr: *mut u8, len: usize, n: u32, seed: u32, whol
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn draw(ptr: *mut u8, len: usize, whole: u32, fit: u32, scale: f64, cell_w: f64, cell_h: f64) {
     set_result(api::draw(&unsafe { take(ptr, len) }, whole != 0, fit != 0, scale, cell_w, cell_h));
+}
+
+// Makes one tiling into an STL file; the result is the file, or with a return of -1 the error message.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn stl(ptr: *mut u8, len: usize, whole: u32, fit: u32, scale: f64, cell_w: f64, cell_h: f64) -> i32 {
+    match api::stl(&unsafe { take(ptr, len) }, whole != 0, fit != 0, scale, cell_w, cell_h) {
+        Ok(file) => {
+            RESULT.with(|r| *r.borrow_mut() = file);
+            0
+        }
+        Err(e) => {
+            set_result(e);
+            -1
+        }
+    }
+}
+
+// Loads a font file to take letter outlines from, or unloads it when given no bytes; the result is JSON.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn font(ptr: *mut u8, len: usize) {
+    set_result(api::set_font(unsafe { take_bytes(ptr, len) }));
 }
 
 // Lists the poems that come with the app; the result is JSON.

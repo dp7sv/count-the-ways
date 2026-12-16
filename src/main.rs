@@ -2,13 +2,14 @@ mod serve;
 
 use count_the_ways::solver::{CountOptions, Found, Problem};
 use count_the_ways::whole::Whole;
-use count_the_ways::{pieces, poem, render, syllables};
+use count_the_ways::font::Font;
+use count_the_ways::{pieces, poem, render, stl, syllables};
 use std::time::Instant;
 
 const USAGE: &str = "usage:
   count-the-ways serve     [--port N] [--threads N] [--memory MB]
   count-the-ways syllables <verse.txt> [--target N]
-  count-the-ways solve     <poem.txt> [--seed N] [--whole] [--html FILE] [--font NAME] [--text-size PERCENT] [--fit] [--cell HEIGHT/WIDTH]
+  count-the-ways solve     <poem.txt> [--seed N] [--whole] [--html FILE] [--stl FILE] [--font NAME] [--font-file FILE] [--text-size PERCENT] [--fit] [--cell WxH]
   count-the-ways count     <poem.txt | RxC> [--stanza N] [--threads N] [--memory MB] [--memo-left N] [--checkpoint FILE]
   count-the-ways list      <poem.txt | RxC> [--stanza N] [--threads N] --save FILE
   count-the-ways estimate  <poem.txt | RxC> [--stanza N] [--threads N] [--probes N]";
@@ -27,11 +28,13 @@ struct Args {
     seed: Option<u64>,
     save: Option<String>,
     html: Option<String>,
+    stl: Option<String>,
     whole: bool,
     font: String,
+    font_file: Option<String>,
     text_size: u64,
     fit: bool,
-    cell: f64,
+    cell: (f64, f64),
 }
 
 // Parses the command line.
@@ -53,11 +56,13 @@ fn parse_args() -> Result<Args, String> {
         seed: None,
         save: None,
         html: None,
+        stl: None,
         whole: false,
         font: "Georgia".into(),
+        font_file: None,
         text_size: 100,
         fit: false,
-        cell: 0.7,
+        cell: (15.0, 15.0),
     };
     while let Some(flag) = it.next() {
         if flag == "--whole" || flag == "--fit" {
@@ -79,18 +84,34 @@ fn parse_args() -> Result<Args, String> {
             "--seed" => a.seed = Some(num()?),
             "--save" => a.save = Some(v),
             "--html" => a.html = Some(v),
+            "--stl" => a.stl = Some(v),
             "--font" => a.font = v,
+            "--font-file" => a.font_file = Some(v),
             "--text-size" => a.text_size = num()?,
-            "--cell" => a.cell = v.parse().map_err(|_| format!("{flag}: bad number {v}"))?,
+            "--cell" => {
+                let (w, h) = v.split_once('x').unwrap_or((&v, &v));
+                let mm = |t: &str| t.parse::<f64>().ok().filter(|n| (1.0..=500.0).contains(n)).ok_or(format!("{flag}: bad size {v}"));
+                a.cell = (mm(w)?, mm(h)?);
+            }
             _ => return Err(format!("unknown option {flag}\n{USAGE}")),
         }
     }
     Ok(a)
 }
 
-// Returns the text style asked for on the command line.
-fn style(a: &Args) -> render::Text<'_> {
-    render::Text { font: &a.font, scale: a.text_size as f64 / 100.0, fit: a.fit }
+// Writes the files asked for with --html and --stl for tiled stanzas.
+fn write_out(a: &Args, parts: &[(&poem::Stanza, &str)]) -> Result<(), String> {
+    let data = a.font_file.as_ref().map(|path| std::fs::read(path).map_err(|e| format!("{path}: {e}"))).transpose()?;
+    let font = data.as_deref().map(Font::parse).transpose()?;
+    let metrics = font.as_ref().map_or(render::Metrics::Rough, render::Metrics::Outlined);
+    let style = render::Text { font: &a.font, scale: a.text_size as f64 / 100.0, fit: a.fit, metrics };
+    if let Some(path) = &a.html {
+        std::fs::write(path, render::page(&render::colour_svg(parts, a.cell.1 / a.cell.0, &style))).map_err(|e| format!("{path}: {e}"))?;
+    }
+    if let Some(path) = &a.stl {
+        std::fs::write(path, stl::stl(parts, a.cell.0, a.cell.1, &style)?).map_err(|e| format!("{path}: {e}"))?;
+    }
+    Ok(())
 }
 
 // Turns the target into labelled problems: one blank board for "RxC", otherwise the selected stanzas of a poem file.
@@ -122,9 +143,7 @@ fn solve_whole(a: &Args) -> Result<(), String> {
     match Whole::new(&poem)?.first(a.seed.unwrap_or(1), None) {
         Found::Tiling(grid) => {
             println!("{label}:\n{}", pieces::grid_text(&grid));
-            if let Some(path) = &a.html {
-                std::fs::write(path, render::page(&render::colour_svg(&[(&poem, &grid)], a.cell, &style(a)))).map_err(|e| format!("{path}: {e}"))?;
-            }
+            write_out(a, &[(&poem, &grid)])?;
         }
         _ => println!("{label}: no tiling exists\n"),
     }
@@ -182,11 +201,8 @@ fn run() -> Result<(), String> {
     if let Some(path) = &a.save {
         std::fs::write(path, saved.join("\n") + "\n").map_err(|e| format!("{path}: {e}"))?;
     }
-    if let Some(path) = &a.html {
-        let parts: Vec<(&poem::Stanza, &str)> = solved.iter().map(|(s, g)| (*s, g.as_str())).collect();
-        std::fs::write(path, render::page(&render::colour_svg(&parts, a.cell, &style(&a)))).map_err(|e| format!("{path}: {e}"))?;
-    }
-    Ok(())
+    let parts: Vec<(&poem::Stanza, &str)> = solved.iter().map(|(s, g)| (*s, g.as_str())).collect();
+    write_out(&a, &parts)
 }
 
 fn main() {

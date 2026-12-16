@@ -39,7 +39,7 @@ Sonnet 99 has fifteen lines and 145 is in tetrameter, so no set of pieces fits t
 ## The page
 
 1. Paste a poem and press **Guess syllables**, or pick one of the poems in `poems/` from the list above the layout. The guess appears as an editable layout in the notation below; the margin shows the cells in each line and flags lines that don't match their stanza.
-2. **Show tilings** draws up to 12 different tilings, new ones on each press. Each can be downloaded as a colour SVG, a laser SVG, or the grid of piece letters.
+2. **Show tilings** draws up to 12 different tilings, new ones on each press. Each can be downloaded as a colour SVG, a laser SVG, an STL for 3D printing, or the grid of piece letters.
 3. **Count all tilings** counts every tiling of each stanza, with progress and a cancel button.
 
 Tick **whole poem as one board** to tile all the stanzas together instead of one by one. Whole boards can be shown but not counted.
@@ -49,9 +49,14 @@ The text options redraw the tilings on show without searching again:
 - **text**: word by word at one size, or fitted to each piece, where the words side by side on a piece are set as one phrase and sized and spaced to fill it.
 - **font**: the list holds the browser's default families and the fonts found on the computer from a set of common ones; **other…** takes any installed font by name. A drawing opened elsewhere needs the same font there.
 - **size**: a percentage of the usual size. For fitted text it is the largest size a phrase may reach.
-- **cell size**: sets the shape of the cells in both drawings and the size of the laser one.
+- **cell size**: in millimetres (default 15 x 15). It sets the shape of the cells in the drawings and the size of the laser SVG and the STL.
+- **font file**: a `.ttf` or `.otf` file, used in place of the font list. Its letters are drawn as outlines instead of live text, so the drawings look the same anywhere and need no font installed, and the STL is made from them. `fc-match -f '%{file}' "Font Name"` finds the file of an installed font on Linux.
 
-The laser SVG is sized in millimetres from the cell size (default 20 x 14 mm per cell): red 0.1 mm lines to cut along the piece edges, black text to engrave. Convert text to paths in the cutter software if needed. Fitted text is sized from estimated letter widths, so check a wide font before cutting.
+Words are sized so that their ink stays inside their cells or piece: a word too wide for its cells is shrunk. The page measures each word in the chosen font; a font file gives the measurements itself. Letters are placed by their widths alone, without kerning.
+
+The laser SVG is sized in millimetres: red 0.1 mm lines to cut along the piece edges, black text to engrave. Load a font file to get the text as outlines, or convert text to paths in the cutter software.
+
+The STL holds the pieces lying in place, 3 mm thick, with the words raised 0.6 mm on top and 0.3 mm between neighbouring pieces so that they slide together. A colour change at 3 mm prints the words in a second colour. A sonnet as one board is 150 x 210 mm at the default cell size, so pick a cell size that fits the printer bed. The letters are separate shells that reach 0.2 mm down into their piece, which slicers merge with it when slicing. Thin strokes need a bold or sans-serif font to print well.
 
 The footer says whether the page is talking to the native app or running the solver in the browser. In the browser a sestet counts in about a second. The Browning octave took 18 minutes in Firefox on one core of a 2018 laptop, against 1 to 2 minutes for the native app on all twelve threads, so use the native app for octaves.
 
@@ -79,7 +84,7 @@ The native build targets the local CPU (`.cargo/config.toml`).
 
 - `serve` serves the page at http://127.0.0.1:8043/. It only listens on this machine.
 - `syllables` prints the guessed layout for a file of plain verse, aiming for `--target` cells per line (default 10).
-- `solve` prints the first tiling of each stanza and, with `--html`, writes a picture of the tiled poem. `--seed` shuffles the search so a different tiling comes out. `--whole` tiles the poem as one board; in its grid the second copy of a piece is marked with an apostrophe (`F'`). `--font`, `--text-size` (percent), `--fit` and `--cell` (cell height over width) set the picture's text as on the page.
+- `solve` prints the first tiling of each stanza and, with `--html`, writes a picture of the tiled poem. `--seed` shuffles the search so a different tiling comes out. `--whole` tiles the poem as one board; in its grid the second copy of a piece is marked with an apostrophe (`F'`). `--font`, `--font-file`, `--text-size` (percent), `--fit` and `--cell` (millimetres, `15` or `20x14`) set the text and cells as on the page. `--stl` writes the tiled poem for 3D printing and needs `--font-file`.
 - `count` counts every tiling. `--checkpoint` makes a long run resumable: rerun the same command to continue. `--memory` is the size of the counting cache in MB (default 2048).
 - `list` writes every tiling to a file, one per line, as rows of piece letters (`FILNPTUVWXYZ` pentominoes, `iotsl` tetrominoes).
 - `estimate` predicts the tiling count and search size from random probes, to see whether `count` is feasible. It is noisy and tends to come out low.
@@ -124,6 +129,8 @@ There is no pronunciation dictionary, only spelling rules plus a short table of 
     src/syllables.rs   syllable guesser
     src/poem.rs        poem file parser
     src/render.rs      colour and laser SVG
+    src/font.rs        letter widths and outlines from a font file
+    src/stl.rs         STL for 3D printing
     src/api.rs         what the page asks for, shared by both front ends
     src/wasm.rs        WebAssembly exports
     src/serve.rs       local HTTP server (native only)
@@ -131,7 +138,7 @@ There is no pronunciation dictionary, only spelling rules plus a short table of 
     docs/index.html    the page
     build.rs           bundles the poems in poems/ into the app
 
-No dependencies beyond the Rust standard library.
+Two dependencies: `ttf-parser` reads font files and `earcutr` cuts letter shapes into triangles for the STL.
 
 ## History
 

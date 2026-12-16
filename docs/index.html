@@ -29,7 +29,7 @@
   textarea:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .editor { display: flex; gap: 0; }
   .editor textarea { border-radius: 0 6px 6px 0; }
-  #gutter { flex: none; width: 34px; height: 330px; overflow: hidden; margin: 0; padding: 9px 6px 8px 0; border: 1px solid var(--line); border-right: 0; border-radius: 6px 0 0 6px; text-align: right; font: 13px/22px ui-monospace, Menlo, Consolas, monospace; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #gutter { flex: none; width: 34px; height: 330px; overflow: hidden; margin: 0; padding: 9px 6px 60px 0; border: 1px solid var(--line); border-right: 0; border-radius: 6px 0 0 6px; text-align: right; font: 13px/22px ui-monospace, Menlo, Consolas, monospace; color: var(--muted); font-variant-numeric: tabular-nums; }
   #gutter .bad { color: var(--bad); font-weight: 700; }
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
   label { color: var(--muted); font-size: 13px; }
@@ -104,9 +104,13 @@
       <label>text <select id="fit"><option value="0">word by word</option><option value="1">fitted to each piece</option></select></label>
       <label>font <select id="font"></select> <input id="fontname" type="text" aria-label="Font name" placeholder="font name" spellcheck="false" hidden></label>
       <label>size, % <input id="scale" type="number" min="20" max="500" step="5" value="100"></label>
-      <label>cell size, mm <input id="cellw" type="number" min="1" max="500" value="20"> × <input id="cellh" type="number" min="1" max="500" value="14"></label>
+      <label>cell size, mm <input id="cellw" type="number" min="1" max="500" value="15"> × <input id="cellh" type="number" min="1" max="500" value="15"></label>
     </div>
-    <p class="hint">The text options redraw the tilings already shown. The font list holds the fonts found on this computer, and <i>other…</i> takes any name; a drawing opened elsewhere needs the same font there.</p>
+    <div class="row">
+      <label>font file <input id="fontfile" type="file" accept=".ttf,.otf,.ttc"></label>
+      <button id="nofont" class="small" hidden>Remove font file</button>
+    </div>
+    <p class="hint">These options redraw the tilings already shown, with the words sized from the real letter widths of the font. The font list holds the fonts found on this computer, and <i>other…</i> takes any name; a drawing opened elsewhere needs the same font there. A font file (.ttf or .otf) takes the place of the list: its letters are drawn as outlines, so the drawings look the same anywhere and a cutter needs no font, and it is what the STL for 3D printing is made from.</p>
     <div id="counts"></div>
     <div id="message" class="message" role="status"></div>
     <div id="tilings"></div>
@@ -242,14 +246,53 @@ function font() {
   return ($('font').value || $('fontname').value).replace(/\s+/g, ' ');
 }
 
+// Name of the loaded font file, whose outlines take the place of live text, or '' when none is loaded.
+let outlined = '';
+
+// Writes font names for CSS the way the drawings do: names quoted, generic families bare, serif last.
+function cssFamily(name) {
+  const generic = ['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui'];
+  const names = name.split(',').map(n => n.replace(/["'\\<>&]/g, '').trim()).filter(Boolean).map(n => generic.includes(n) ? n : `'${n}'`);
+  return [...(names.length ? names : ["'Georgia'"]), 'serif'].join(', ');
+}
+
+// Measures every word of a layout in a font and returns "~width before after word" lines in ems: the width of
+// the word, and how far its ink reaches beyond the start and the end of that width.
+function measure(text, family) {
+  const pen = document.createElement('canvas').getContext('2d');
+  pen.font = `100px ${cssFamily(family)}`;
+  const words = new Set([' ']);
+  for (const line of text.split('\n')) {
+    if (line.trim().startsWith('#')) continue;
+    for (const token of line.trim().split(/\s+/)) if (token) words.add(token.replace(/\|/g, '').replace(/_/g, ' '));
+  }
+  return [...words].map(word => {
+    const m = pen.measureText(word);
+    const ems = [m.width, Math.max(0, m.actualBoundingBoxLeft), Math.max(0, m.actualBoundingBoxRight - m.width)];
+    return `~${ems.map(v => (v / 100).toFixed(4)).join(' ')} ${word}`;
+  }).join('\n');
+}
+
+// The text style chosen on the page, with the word widths of the tilings on show unless a font file supplies them.
+function textStyle() {
+  const style = { font: font(), fit: $('fit').value === '1', scale: (Number($('scale').value) || 100) / 100, w: Number($('cellw').value) || 15, h: Number($('cellh').value) || 15 };
+  style.widths = outlined ? '' : '\n' + measure(shown.text, style.font);
+  return style;
+}
+
+// The drawing request for one of the tilings on show.
+function request(t, style) {
+  return `${style.font}\n${t.parts}${style.widths}\n\n${shown.text}`;
+}
+
 // Draws the tilings on show in the current text style.
 async function redraw() {
   if (!shown) return;
   const mine = ++drawing;
-  const style = { font: font(), fit: $('fit').value === '1', scale: (Number($('scale').value) || 100) / 100, w: Number($('cellw').value) || 20, h: Number($('cellh').value) || 14 };
+  const style = textStyle();
   try {
     for (const t of shown.tilings) {
-      const d = await backend.draw(`${style.font}\n${t.parts}\n\n${shown.text}`, shown.whole, style);
+      const d = await backend.draw(request(t, style), shown.whole, style);
       if (mine !== drawing) return;
       if (d.error) { say(d.error); return; }
       Object.assign(t, d);
@@ -279,6 +322,11 @@ $('show').onclick = async () => {
       row.append(
         button('SVG (colour)', () => download(`poem-${i + 1}-colour.svg`, t.svg, 'image/svg+xml')),
         button('SVG (laser)', () => download(`poem-${i + 1}-laser.svg`, t.laser, 'image/svg+xml')),
+        button('STL (3D print)', async () => {
+          if (!outlined) return say('A 3D print is made from the outlines of the letters: choose a font file first.');
+          say('');
+          try { download(`poem-${i + 1}.stl`, await backend.stl(request(t, textStyle()), shown.whole, textStyle()), 'model/stl'); } catch (e) { say(e.message); }
+        }),
         button('Piece grid (.txt)', () => download(`poem-${i + 1}-grid.txt`, t.grid, 'text/plain')),
       );
       card.append(t.picture, row);
@@ -290,6 +338,22 @@ $('show').onclick = async () => {
 
 for (const id of ['fit', 'font', 'fontname', 'scale', 'cellw', 'cellh']) $(id).addEventListener('input', redraw);
 $('font').addEventListener('input', font);
+
+// Loads a font file into the solver, or unloads it when given none, and redraws.
+async function loadFont(file) {
+  say('');
+  try {
+    const r = await backend.font(new Uint8Array(file ? await file.arrayBuffer() : 0));
+    if (r.error) { say(r.error); $('fontfile').value = ''; }
+    outlined = r.name || '';
+  } catch (e) { say(e.message); outlined = ''; }
+  $('font').disabled = $('fontname').disabled = !!outlined;
+  $('nofont').hidden = !outlined;
+  await redraw();
+}
+
+$('fontfile').onchange = () => loadFont($('fontfile').files[0]);
+$('nofont').onclick = () => { $('fontfile').value = ''; loadFont(null); };
 
 $('pick').onchange = () => {
   const poem = poems[$('pick').value];
@@ -339,11 +403,18 @@ function httpBackend() {
     if (showCount(await (await fetch('api/count')).json())) setTimeout(poll, 400);
   };
   poll();
+  const query = (whole, o) => `whole=${whole ? 1 : 0}&fit=${o.fit ? 1 : 0}&scale=${o.scale}&w=${o.w}&h=${o.h}`;
   return {
     note: 'Connected to the local app; counting uses every core.',
     syllables: async (text, target) => (await post('api/syllables?target=' + target, text)).text(),
     solve: async (text, n, seed, whole) => (await post(`api/solve?n=${n}&seed=${seed}&whole=${whole ? 1 : 0}`, text)).json(),
-    draw: async (input, whole, o) => (await post(`api/draw?whole=${whole ? 1 : 0}&fit=${o.fit ? 1 : 0}&scale=${o.scale}&w=${o.w}&h=${o.h}`, input)).json(),
+    draw: async (input, whole, o) => (await post('api/draw?' + query(whole, o), input)).json(),
+    stl: async (input, whole, o) => {
+      const r = await post('api/stl?' + query(whole, o), input);
+      if ((r.headers.get('content-type') || '').includes('json')) throw new Error((await r.json()).error);
+      return r.arrayBuffer();
+    },
+    font: async bytes => (await post('api/font', bytes)).json(),
     poems: async () => (await fetch('api/poems')).json(),
     count: async text => {
       const data = await (await post('api/count', text)).json();
@@ -358,12 +429,14 @@ function httpBackend() {
 function workerMain() {
   let binary, wasm;
   const load = async () => { wasm = (await WebAssembly.instantiate(binary, {})).instance.exports; };
-  const pass = s => {
-    const b = new TextEncoder().encode(s), p = wasm.alloc(b.length);
+  const put = b => {
+    const p = wasm.alloc(b.length);
     new Uint8Array(wasm.memory.buffer, p, b.length).set(b);
     return [p, b.length];
   };
-  const result = () => new TextDecoder().decode(new Uint8Array(wasm.memory.buffer, wasm.result_ptr(), wasm.result_len()));
+  const pass = s => put(new TextEncoder().encode(s));
+  const bytes = () => new Uint8Array(wasm.memory.buffer, wasm.result_ptr(), wasm.result_len());
+  const result = () => new TextDecoder().decode(bytes());
   const open = async (text, stanza) => {
     for (let mb = 512; mb >= 32; mb /= 2) {
       try {
@@ -381,6 +454,11 @@ function workerMain() {
     syllables: m => { wasm.syllables(...pass(m.text), m.target); return result(); },
     solve: m => { wasm.solve(...pass(m.text), m.n, m.seed, m.whole ? 1 : 0); return JSON.parse(result()); },
     draw: m => { wasm.draw(...pass(m.input), m.whole ? 1 : 0, m.fit ? 1 : 0, m.scale, m.w, m.h); return JSON.parse(result()); },
+    stl: m => {
+      if (wasm.stl(...pass(m.input), m.whole ? 1 : 0, m.fit ? 1 : 0, m.scale, m.w, m.h) < 0) throw new Error(result());
+      return bytes().slice();
+    },
+    font: m => { wasm.font(...put(m.bytes)); return JSON.parse(result()); },
     poems: () => { wasm.poems(); return JSON.parse(result()); },
     stanzas: m => { wasm.stanzas(...pass(m.text)); return JSON.parse(result()); },
     count: async m => {
@@ -447,6 +525,8 @@ async function wasmBackend() {
     syllables: (text, target) => call('syllables', { text, target }),
     solve: (text, n, seed, whole) => call('solve', { text, n, seed, whole }),
     draw: (input, whole, o) => call('draw', { input, whole, ...o }),
+    stl: (input, whole, o) => call('stl', { input, whole, ...o }),
+    font: bytes => call('font', { bytes }),
     poems: () => call('poems', {}),
     count: async text => {
       if (counter) return;
@@ -483,12 +563,13 @@ async function connect() {
 }
 
 let backend = { note: '' };
-for (const id of ['guess', 'show', 'count']) $(id).disabled = true;
+for (const id of ['guess', 'show', 'count', 'fontfile']) $(id).disabled = true;
 connect().then(b => {
   backend = b;
   $('backend').textContent = b.note;
-  for (const id of ['guess', 'show', 'count']) $(id).disabled = false;
+  for (const id of ['guess', 'show', 'count', 'fontfile']) $(id).disabled = false;
   refresh();
+  loadFont($('fontfile').files[0]);
   return b.poems();
 }).then(list => {
   poems = list;

@@ -1,24 +1,49 @@
+use crate::font::Font;
 use crate::pieces::{ALL_NAMES, base_name};
 use crate::poem::Stanza;
+use std::collections::HashMap;
 use std::fmt::Write;
 
-// How the words are set: the font family, a multiplier on the usual size, and whether the words on each piece are
-// fitted to it as one phrase instead of being set word by word at one size.
+// The size of a word in ems: its width, and how far its ink reaches beyond the start and the end of that width.
+pub type Extent = (f64, f64, f64);
+
+// Where the sizes of the words come from: a rough table of letter widths, sizes that the page measured for each
+// word in the chosen font, or a font file, whose letters are then drawn as outlines instead of live text.
+pub enum Metrics<'a> {
+    Rough,
+    Measured(&'a HashMap<&'a str, Extent>),
+    Outlined(&'a Font<'a>),
+}
+
+// How the words are set: the font family, a multiplier on the usual size, whether the words on each piece are
+// fitted to it as one phrase instead of being set word by word, and where their widths come from.
 pub struct Text<'a> {
     pub font: &'a str,
     pub scale: f64,
     pub fit: bool,
+    pub metrics: Metrics<'a>,
 }
 
 // A poem laid out for drawing: its stanzas stacked into one grid, each cell tagged with its stanza and piece letter.
-struct Layout<'a> {
-    cells: Vec<Vec<(usize, char)>>,
-    cols: usize,
+pub(crate) struct Layout<'a> {
+    pub cells: Vec<Vec<(usize, char)>>,
+    pub cols: usize,
     words: Vec<(usize, usize, usize, &'a str)>,
 }
 
+// A run of text placed in a drawing: where it starts on its baseline, its font size, the gap added after each
+// letter, and its length including those gaps.
+pub(crate) struct Span {
+    pub text: String,
+    pub left: f64,
+    pub y: f64,
+    pub size: f64,
+    pub gap: f64,
+    pub length: f64,
+}
+
 // Stacks tiled stanzas, given as (stanza, letter grid) pairs, into one layout.
-fn layout<'a>(parts: &[(&'a Stanza, &str)]) -> Layout<'a> {
+pub(crate) fn layout<'a>(parts: &[(&'a Stanza, &str)]) -> Layout<'a> {
     let mut l = Layout { cells: Vec::new(), cols: parts.iter().map(|(s, _)| s.cols).max().unwrap_or(0), words: Vec::new() };
     for (i, (stanza, grid)) in parts.iter().enumerate() {
         let top = l.cells.len();
@@ -29,7 +54,7 @@ fn layout<'a>(parts: &[(&'a Stanza, &str)]) -> Layout<'a> {
 }
 
 // Returns the cell at a position, or None outside the layout.
-fn at(l: &Layout, r: isize, c: isize) -> Option<(usize, char)> {
+pub(crate) fn at(l: &Layout, r: isize, c: isize) -> Option<(usize, char)> {
     if r < 0 || c < 0 {
         return None;
     }
@@ -86,42 +111,68 @@ fn ems(text: &str) -> f64 {
         .sum()
 }
 
-// Joins the words that sit side by side on one piece into phrases, each given as (row, column, cells, text).
-fn phrases(l: &Layout) -> Vec<(usize, usize, usize, String)> {
-    let mut out: Vec<(usize, usize, usize, String)> = Vec::new();
+// Groups the words to set together, each group given as (row, column, cells, words): single words, or with `fit`
+// the words that sit side by side on one piece.
+fn groups<'a>(l: &Layout<'a>, fit: bool) -> Vec<(usize, usize, usize, Vec<&'a str>)> {
+    let mut out: Vec<(usize, usize, usize, Vec<&'a str>)> = Vec::new();
     for &(row, col, len, text) in &l.words {
         let piece = at(l, row as isize, col as isize);
         match out.last_mut() {
-            Some(last) if last.0 == row && last.1 + last.2 == col && at(l, row as isize, last.1 as isize) == piece => {
+            Some(last) if fit && last.0 == row && last.1 + last.2 == col && at(l, row as isize, last.1 as isize) == piece => {
                 last.2 += len;
-                last.3.push(' ');
-                last.3.push_str(text);
+                last.3.push(text);
             }
-            _ => out.push((row, col, len, text.to_string())),
+            _ => out.push((row, col, len, vec![text])),
         }
     }
     out
 }
 
-// Returns the words as SVG text elements: each centred over its cells at one size, or with `fit` each phrase sized
-// and spaced to fill its part of a piece.
+// Returns the size of words set with spaces between them.
+fn extent(words: &[&str], metrics: &Metrics) -> Extent {
+    let one = |text: &str| match metrics {
+        Metrics::Rough => (ems(text), 0.0, 0.0),
+        Metrics::Measured(known) => known.get(text).copied().unwrap_or((ems(text), 0.0, 0.0)),
+        Metrics::Outlined(font) => font.extent(text),
+    };
+    let width = words.iter().map(|w| one(w).0).sum::<f64>() + one(" ").0 * (words.len() - 1) as f64;
+    (width, one(words[0]).1, one(words[words.len() - 1]).2)
+}
+
+// Places the words in cells of the given size: each centred over its cells and shrunk if its ink is too wide for
+// them, or with `fit` each phrase sized and spaced to fill its part of a piece.
+pub(crate) fn spans(l: &Layout, w: f64, h: f64, style: &Text) -> Vec<Span> {
+    let margin = if matches!(style.metrics, Metrics::Rough) { 0.8 } else { 0.86 };
+    groups(l, style.fit)
+        .into_iter()
+        .map(|(row, col, len, words)| {
+            let room = len as f64 * w * margin;
+            let (width, before, after) = extent(&words, &style.metrics);
+            let ink = (width + before + after).max(0.01);
+            let text = words.join(" ");
+            let size = (h * if style.fit { 0.5 } else { 0.32 } * style.scale).min(h * 0.8).min(room / ink);
+            let letters = text.chars().count();
+            let gap = if style.fit && letters > 1 { ((room * 0.6 - size * ink) / (letters - 1) as f64).clamp(0.0, size * 0.3) } else { 0.0 };
+            let length = size * width + gap * (letters - 1) as f64;
+            let left = (col as f64 + len as f64 / 2.0) * w - (length + size * (after - before)) / 2.0;
+            Span { text, left, y: (row as f64 + 0.5) * h + size * 0.33, size, gap, length }
+        })
+        .collect()
+}
+
+// Returns the words as SVG: text elements, or paths when the style has a font file to take outlines from.
 fn words(l: &Layout, w: f64, h: f64, style: &Text) -> String {
     let mut s = String::new();
-    let spans = if style.fit { phrases(l) } else { l.words.iter().map(|&(r, c, n, t)| (r, c, n, t.to_string())).collect() };
-    for (row, col, len, text) in spans {
-        let room = len as f64 * w * 0.8;
-        let width = ems(&text);
-        let size = if style.fit { (h * 0.5 * style.scale).min(room / width) } else { h * 0.32 * style.scale };
-        let letters = text.chars().count();
-        let gap = if style.fit && letters > 1 { ((room * 0.6 - size * width) / (letters - 1) as f64).clamp(0.0, size * 0.3) } else { 0.0 };
-        let x = (col as f64 + len as f64 / 2.0) * w + gap / 2.0;
-        let y = (row as f64 + 0.5) * h + size * 0.33;
-        let text = text.replace('&', "&amp;").replace('<', "&lt;");
-        write!(s, r#"<text x="{x:.3}" y="{y:.3}" font-size="{size:.3}""#).unwrap();
-        if gap > 0.0 {
-            write!(s, r#" letter-spacing="{gap:.3}""#).unwrap();
+    for span in spans(l, w, h, style) {
+        if let Metrics::Outlined(font) = style.metrics {
+            write!(s, r#"<path d="{}"/>"#, font.path(&span.text, span.left, span.y, span.size, span.gap)).unwrap();
+            continue;
         }
-        write!(s, ">{text}</text>").unwrap();
+        write!(s, r#"<text x="{:.3}" y="{:.3}" font-size="{:.3}""#, span.left + (span.length + span.gap) / 2.0, span.y, span.size).unwrap();
+        if span.gap > 0.0 {
+            write!(s, r#" letter-spacing="{:.3}""#, span.gap).unwrap();
+        }
+        write!(s, ">{}</text>", span.text.replace('&', "&amp;").replace('<', "&lt;")).unwrap();
     }
     s
 }
