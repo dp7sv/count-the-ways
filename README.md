@@ -147,3 +147,7 @@ The puzzles come from UVA's Puzzle Poetry group, [puzzle poesis](https://bpasane
 In 2019 Nathan Brunelle brought the problem into the CS department as undergraduate capstone research. Kaan Katircioglu and I were his second set of capstone students on it. Our code (Java and Python, which counted the 2339 tilings of the 6x10 but could not reach the 8x10) is at https://github.com/dp7sv/Puzzle-Poetry.
 
 This repository is a 2026 rewrite that finishes the job. Its 8x10 count agrees with the figure given on the group's site.
+
+## Licence
+
+[PolyForm Noncommercial License 1.0.0](LICENSE): free to use, change and share for any noncommercial purpose. Commercial use, which includes selling the app or puzzles made with it, needs permission first; open an issue to ask. The poems are in the public domain.
