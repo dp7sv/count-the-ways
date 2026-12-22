@@ -320,7 +320,7 @@ $('show').onclick = async () => {
       const row = document.createElement('div');
       row.className = 'row';
       row.append(
-        button('SVG (colour)', () => download(`poem-${i + 1}-colour.svg`, t.svg, 'image/svg+xml')),
+        button('SVG (color)', () => download(`poem-${i + 1}-color.svg`, t.svg, 'image/svg+xml')),
         button('SVG (laser)', () => download(`poem-${i + 1}-laser.svg`, t.laser, 'image/svg+xml')),
         button('STL (3D print)', async () => {
           if (!outlined) return say('A 3D print is made from the outlines of the letters: choose a font file first.');
@@ -377,7 +377,7 @@ function showCount(job) {
     }
     return div;
   }));
-  if (job.error) say(job.error === 'cancelled' ? 'Count cancelled.' : job.error);
+  if (job.error) say(job.error === 'canceled' ? 'Count canceled.' : job.error);
   counting = job.running;
   $('cancel').hidden = !counting;
   $('count').disabled = counting || $('whole').checked;
@@ -549,7 +549,7 @@ async function wasmBackend() {
       }
       finish(null);
     },
-    cancel: () => { if (counter) finish('cancelled'); },
+    cancel: () => { if (counter) finish('canceled'); },
   };
 }
 

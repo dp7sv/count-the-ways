@@ -106,7 +106,7 @@ fn write_out(a: &Args, parts: &[(&poem::Stanza, &str)]) -> Result<(), String> {
     let metrics = font.as_ref().map_or(render::Metrics::Rough, render::Metrics::Outlined);
     let style = render::Text { font: &a.font, scale: a.text_size as f64 / 100.0, fit: a.fit, metrics };
     if let Some(path) = &a.html {
-        std::fs::write(path, render::page(&render::colour_svg(parts, a.cell.1 / a.cell.0, &style))).map_err(|e| format!("{path}: {e}"))?;
+        std::fs::write(path, render::page(&render::color_svg(parts, a.cell.1 / a.cell.0, &style))).map_err(|e| format!("{path}: {e}"))?;
     }
     if let Some(path) = &a.stl {
         std::fs::write(path, stl::stl(parts, a.cell.0, a.cell.1, &style)?).map_err(|e| format!("{path}: {e}"))?;
@@ -114,7 +114,7 @@ fn write_out(a: &Args, parts: &[(&poem::Stanza, &str)]) -> Result<(), String> {
     Ok(())
 }
 
-// Turns the target into labelled problems: one blank board for "RxC", otherwise the selected stanzas of a poem file.
+// Turns the target into labeled problems: one blank board for "RxC", otherwise the selected stanzas of a poem file.
 fn problems(a: &Args) -> Result<Vec<(String, Problem, Option<poem::Stanza>)>, String> {
     if let Some((r, c)) = a.target.split_once('x') {
         if let (Ok(r), Ok(c)) = (r.parse(), c.parse()) {

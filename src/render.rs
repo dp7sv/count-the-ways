@@ -139,7 +139,7 @@ fn extent(words: &[&str], metrics: &Metrics) -> Extent {
     (width, one(words[0]).1, one(words[words.len() - 1]).2)
 }
 
-// Places the words in cells of the given size: each centred over its cells and shrunk if its ink is too wide for
+// Places the words in cells of the given size: each centered over its cells and shrunk if its ink is too wide for
 // them, or with `fit` each phrase sized and spaced to fill its part of a piece.
 pub(crate) fn spans(l: &Layout, w: f64, h: f64, style: &Text) -> Vec<Span> {
     let margin = if matches!(style.metrics, Metrics::Rough) { 0.8 } else { 0.86 };
@@ -198,7 +198,7 @@ fn family(style: &Text) -> String {
     names.join(", ")
 }
 
-// Fill colour for a piece letter; tetrominoes get a deeper tone than pentominoes, second copies a slightly darker one.
+// Fill color for a piece letter; tetrominoes get a deeper tone than pentominoes, second copies a slightly darker one.
 fn fill(piece: char) -> String {
     let name = base_name(piece);
     let i = ALL_NAMES.find(name).unwrap_or(0);
@@ -207,9 +207,9 @@ fn fill(piece: char) -> String {
     format!("hsl({}, {s}%, {l}%)", i * 137 % 360)
 }
 
-// Draws tiled stanzas as a colour picture: filled pieces, outlines between pieces, and the words. `shape` is the
+// Draws tiled stanzas as a color picture: filled pieces, outlines between pieces, and the words. `shape` is the
 // height of a cell as a fraction of its width.
-pub fn colour_svg(parts: &[(&Stanza, &str)], shape: f64, style: &Text) -> String {
+pub fn color_svg(parts: &[(&Stanza, &str)], shape: f64, style: &Text) -> String {
     let (w, h) = (66.0, (66.0 * shape.clamp(0.2, 5.0)).round());
     let l = layout(parts);
     let (width, height) = (l.cols as f64 * w, l.cells.len() as f64 * h);
@@ -224,7 +224,7 @@ pub fn colour_svg(parts: &[(&Stanza, &str)], shape: f64, style: &Text) -> String
     s
 }
 
-// Draws tiled stanzas for a laser cutter, sized in millimetres: red hairlines to cut along piece edges, black words to engrave.
+// Draws tiled stanzas for a laser cutter, sized in millimeters: red hairlines to cut along piece edges, black words to engrave.
 pub fn laser_svg(parts: &[(&Stanza, &str)], cell_w: f64, cell_h: f64, style: &Text) -> String {
     let l = layout(parts);
     let (width, height) = (l.cols as f64 * cell_w, l.cells.len() as f64 * cell_h);

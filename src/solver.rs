@@ -210,7 +210,7 @@ impl Problem {
         Problem::build(stanza.rows, stanza.cols, &words, false, seed)
     }
 
-    // Builds, for every cell and neighbourhood key, the list of placements that have that cell as their lowest and fit the key.
+    // Builds, for every cell and neighborhood key, the list of placements that have that cell as their lowest and fit the key.
     fn build(rows: usize, cols: usize, words: &[Vec<(usize, usize)>], confine_x: bool, seed: Option<u64>) -> Result<Problem, String> {
         let mut pieces: Vec<Piece> = pieces::set_for_area(rows * cols)?;
         let mut rng = seed.map(Rng::new);
@@ -294,7 +294,7 @@ impl Problem {
         if self.rows <= self.cols { c * self.rows + r } else { r * self.cols + c }
     }
 
-    // Summarises the cells around the first empty cell as a table key. `window` holds the board from that cell onward.
+    // Summarizes the cells around the first empty cell as a table key. `window` holds the board from that cell onward.
     #[inline(always)]
     fn key(&self, window: u64) -> usize {
         ((window >> 1) & 7 | ((window >> (self.minor - 2)) & 15) << 3 | ((window >> (2 * self.minor)) & 1) << 7) as usize
@@ -307,7 +307,7 @@ impl Problem {
     }
 
     // Returns a bitmask of the viable placements in a list of at most 64. A placement is viable if it overlaps nothing,
-    // its piece is unused, and it leaves no empty cell without an empty neighbour.
+    // its piece is unused, and it leaves no empty cell without an empty neighbor.
     #[inline(never)]
     fn viable(&self, list: &[u64], window: u64, cell: usize, used: u32) -> u64 {
         let (not_first, not_last, m) = (!self.first[cell], !self.last[cell], self.minor);
@@ -553,7 +553,7 @@ impl Problem {
             (n, n)
         });
         if counts.iter().any(Option::is_none) {
-            return Err("cancelled".into());
+            return Err("canceled".into());
         }
         Ok(counts.into_iter().flatten().sum())
     }

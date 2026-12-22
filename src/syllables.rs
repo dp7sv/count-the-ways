@@ -105,7 +105,7 @@ fn is_suffix(w: &[char], from: usize) -> bool {
     SUFFIXES.iter().any(|s| rest == *s || rest.strip_suffix('s') == Some(s))
 }
 
-// True if two neighbouring vowels of one group are sounded separately, as in "li-on" but not "na-tion".
+// True if two neighboring vowels of one group are sounded separately, as in "li-on" but not "na-tion".
 fn sounded_apart(w: &[char], start: usize, k: usize, end: usize) -> bool {
     let (a, b) = (w[k], w[k + 1]);
     let palatal = k == start && start > 0 && "ctsgx".contains(w[start - 1]);
@@ -175,7 +175,7 @@ fn nuclei(w: &[char]) -> (Vec<(usize, usize)>, bool) {
     (kept, silent_ed)
 }
 
-// Chooses where to cut between two neighbouring vowel sounds a and b.
+// Chooses where to cut between two neighboring vowel sounds a and b.
 fn cut_between(w: &[char], a: (usize, usize), b: (usize, usize), b_is_last: bool) -> usize {
     let n = w.len();
     let (lo, hi) = (a.1, b.0);

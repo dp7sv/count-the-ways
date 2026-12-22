@@ -1,7 +1,7 @@
 use crate::poem::Stanza;
 use crate::render::{Layout, Metrics, Text, at, layout, spans};
 
-// Millimetres: piece thickness, height of the raised letters, the margin taken off every piece edge so that printed
+// Millimeters: piece thickness, height of the raised letters, the margin taken off every piece edge so that printed
 // pieces slide together, how far the letters reach down into the piece, and how closely curves are followed.
 const THICKNESS: f64 = 3.0;
 const RELIEF: f64 = 0.6;
@@ -29,7 +29,7 @@ fn flat(mesh: &mut Vec<Triangle>, a: Point, b: Point, c: Point, z: f64, up: bool
 }
 
 // Builds the pieces as separate solids, each shrunk by the clearance on every side. Every cell is cut into a
-// three by three grid so that edge strips and corners can be left out where the neighbour is another piece.
+// three by three grid so that edge strips and corners can be left out where the neighbor is another piece.
 pub(crate) fn pieces(l: &Layout, w: f64, h: f64) -> Vec<Triangle> {
     let (rows, cols) = (l.cells.len() as isize, l.cols as isize);
     let solid = |fx: isize, fy: isize| {
@@ -63,7 +63,7 @@ pub(crate) fn pieces(l: &Layout, w: f64, h: f64) -> Vec<Triangle> {
     mesh
 }
 
-// Twice the area of a polygon, positive when it runs anticlockwise.
+// Twice the area of a polygon, positive when it runs counterclockwise.
 fn area(ring: &[Point]) -> f64 {
     (0..ring.len()).map(|i| (ring[i], ring[(i + 1) % ring.len()])).map(|(a, b)| a.0 * b.1 - b.0 * a.1).sum()
 }
@@ -109,7 +109,7 @@ fn letter(mesh: &mut Vec<Triangle>, mut rings: Vec<Vec<Point>>, low: f64, high: 
     }
 }
 
-// Returns tiled stanzas as a binary STL file in millimetres for 3D printing: the pieces lying in place with a small
+// Returns tiled stanzas as a binary STL file in millimeters for 3D printing: the pieces lying in place with a small
 // gap between them and the words raised on top. Needs a font file for the outlines of the letters.
 pub fn stl(parts: &[(&Stanza, &str)], cell_w: f64, cell_h: f64, style: &Text) -> Result<Vec<u8>, String> {
     let Metrics::Outlined(font) = style.metrics else {

@@ -178,13 +178,13 @@ fn drawing<R>(input: &str, whole: bool, fit: bool, scale: f64, make: impl FnOnce
     Ok(make(&parts, &Text { font: family, scale: scale.clamp(0.2, 5.0), fit, metrics }))
 }
 
-// Draws one tiling as JSON holding the colour and laser pictures, for cells of the given size in millimetres.
+// Draws one tiling as JSON holding the color and laser pictures, for cells of the given size in millimeters.
 pub fn draw(input: &str, whole: bool, fit: bool, scale: f64, cell_w: f64, cell_h: f64) -> String {
     let (cell_w, cell_h) = (cell_w.clamp(1.0, 500.0), cell_h.clamp(1.0, 500.0));
     drawing(input, whole, fit, scale, |parts, style| {
         format!(
             "{{\"svg\":{},\"laser\":{}}}",
-            json(&render::colour_svg(parts, cell_h / cell_w, style)),
+            json(&render::color_svg(parts, cell_h / cell_w, style)),
             json(&render::laser_svg(parts, cell_w, cell_h, style))
         )
     })
